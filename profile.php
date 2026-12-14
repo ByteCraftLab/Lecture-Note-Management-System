@@ -1,0 +1,244 @@
+<?php
+// C:\Users\LENOVO\.gemini\antigravity-ide\scratch\lecture_notes_portal\profile.php
+
+require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/config/helpers.php';
+
+// Safe for all authenticated roles
+require_role(['admin', 'lecturer', 'student']);
+
+$pageTitle = "My Profile - EduNotes Portal";
+$userId = (int) $_SESSION['user_id'];
+$error = '';
+$success = '';
+
+// Handle POST submissions (profile update / password change / profile pic upload)
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!isset($_POST['csrf_token']) || !validate_csrf_token($_POST['csrf_token'])) {
+        set_flash_message('danger', 'CSRF verification failed. Action rejected.');
+        header("Location: profile.php");
+        exit;
+    }
+    
+    $actionType = $_POST['action_type'] ?? '';
+    
+    // 1. Handle Details and Picture Upload
+    if ($actionType === 'update_profile') {
+        $name = trim($_POST['name'] ?? '');
+        
+        if (empty($name)) {
+            $error = "Name cannot be empty.";
+        } else {
+            try {
+                $profilePicName = null;
+                
+                // Process image file if uploaded
+                if (isset($_FILES['profile_pic']) && $_FILES['profile_pic']['error'] !== UPLOAD_ERR_NO_FILE) {
+                    $uploadResult = handle_profile_pic_upload($_FILES['profile_pic'], $error);
+                    if ($uploadResult) {
+                        $profilePicName = $uploadResult;
+                        
+                        // Delete old profile picture if exists
+                        $oldPicStmt = $pdo->prepare("SELECT profile_picture FROM users WHERE id = ?");
+                        $oldPicStmt->execute([$userId]);
+                        $oldPic = $oldPicStmt->fetchColumn();
+                        if ($oldPic) {
+                            $oldPath = __DIR__ . '/uploads/profiles/' . $oldPic;
+                            if (file_exists($oldPath) && !is_dir($oldPath)) {
+                                @unlink($oldPath);
+                            }
+                        }
+                    }
+                }
+                
+                if (empty($error)) {
+                    if ($profilePicName) {
+                        $stmt = $pdo->prepare("UPDATE users SET name = ?, profile_picture = ? WHERE id = ?");
+                        $stmt->execute([$name, $profilePicName, $userId]);
+                    } else {
+                        $stmt = $pdo->prepare("UPDATE users SET name = ? WHERE id = ?");
+                        $stmt->execute([$name, $userId]);
+                    }
+                    
+                    $_SESSION['user_name'] = $name; // Update active session name
+                    log_activity($pdo, $userId, 'Update Profile', 'Updated personal profile details.');
+                    set_flash_message('success', 'Profile details updated successfully.');
+                    header("Location: profile.php");
+                    exit;
+                }
+            } catch (PDOException $e) {
+                $error = "Database error. Failed to save profile details.";
+            }
+        }
+    } 
+    // 2. Handle Password Modification
+    elseif ($actionType === 'change_password') {
+        $currentPassword = $_POST['current_password'] ?? '';
+        $newPassword = $_POST['new_password'] ?? '';
+        $confirmPassword = $_POST['confirm_password'] ?? '';
+        
+        if (empty($currentPassword) || empty($newPassword) || empty($confirmPassword)) {
+            $error = "All password fields are required.";
+        } elseif ($newPassword !== $confirmPassword) {
+            $error = "New passwords do not match.";
+        } elseif (strlen($newPassword) < 6) {
+            $error = "New password must be at least 6 characters long.";
+        } else {
+            // Verify current password first
+            $checkStmt = $pdo->prepare("SELECT password FROM users WHERE id = ?");
+            $checkStmt->execute([$userId]);
+            $hash = $checkStmt->fetchColumn();
+            
+            if ($hash && password_verify($currentPassword, $hash)) {
+                try {
+                    $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+                    $updateStmt = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
+                    $updateStmt->execute([$newHash, $userId]);
+                    
+                    log_activity($pdo, $userId, 'Change Password', 'Changed account password.');
+                    set_flash_message('success', 'Password updated successfully.');
+                    header("Location: profile.php");
+                    exit;
+                } catch (PDOException $e) {
+                    $error = "Failed to update password in database.";
+                }
+            } else {
+                $error = "Incorrect current password. Verification failed.";
+            }
+        }
+    }
+    
+    if (!empty($error)) {
+        set_flash_message('danger', $error);
+    }
+}
+
+// Fetch fresh details for profile rendering
+$profileStmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
+$profileStmt->execute([$userId]);
+$user = $profileStmt->fetch();
+
+// Fetch this user's history logs
+$logsStmt = $pdo->prepare("
+    SELECT * FROM activity_logs 
+    WHERE user_id = ? 
+    ORDER BY created_at DESC 
+    LIMIT 10
+");
+$logsStmt->execute([$userId]);
+$myLogs = $logsStmt->fetchAll();
+
+require_once __DIR__ . '/../includes/header.php';
+?>
+
+<div class="container-fluid px-0">
+    <!-- Breadcrumbs -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="index.php" class="text-decoration-none">Dashboard</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Profile Settings</li>
+        </ol>
+    </nav>
+
+    <div class="row g-4">
+        <!-- Left Column: User details, Avatar, Passwords -->
+        <div class="col-12 col-lg-6">
+            <!-- Details Update Card -->
+            <div class="glass-card p-4 mb-4">
+                <h5 class="fw-bold mb-3"><i class="bi bi-person-circle text-primary me-2"></i>Personal Profile</h5>
+                
+                <form action="profile.php" method="POST" enctype="multipart/form-data" class="mt-4">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action_type" value="update_profile">
+                    
+                    <div class="text-center mb-4">
+                        <?php if ($user['profile_picture'] && file_exists(__DIR__ . '/uploads/profiles/' . $user['profile_picture'])): ?>
+                            <img src="/uploads/profiles/<?= e($user['profile_picture']) ?>" alt="Avatar" class="profile-avatar-lg mb-3">
+                        <?php else: ?>
+                            <div class="profile-avatar-lg bg-primary text-white d-inline-flex align-items-center justify-content-center mb-3 fw-bold" style="font-size: 3rem;">
+                                <?= strtoupper(substr($user['name'] ?? 'U', 0, 1)) ?>
+                            </div>
+                        <?php endif; ?>
+                        
+                        <div>
+                            <span class="badge bg-secondary badge-custom text-uppercase mb-2"><?= e($user['role']) ?> Account</span>
+                            <p class="text-muted small">Registered email: <?= e($user['email']) ?></p>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="name" class="form-label small fw-semibold text-secondary">Full Name</label>
+                        <input type="text" class="form-control form-control-custom" id="name" name="name" required value="<?= e($user['name']) ?>">
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="profile_pic" class="form-label small fw-semibold text-secondary">Upload Profile Photo</label>
+                        <input type="file" class="form-control form-control-custom" id="profile_pic" name="profile_pic" accept="image/*">
+                        <div class="form-text text-muted small" style="font-size: 0.75rem;">Allowed: JPG, PNG, GIF, WEBP. Max size: 2MB.</div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary-custom w-100 py-2"><i class="bi bi-save me-1"></i>Save Changes</button>
+                </form>
+            </div>
+
+            <!-- Password Card -->
+            <div class="glass-card p-4">
+                <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock text-primary me-2"></i>Security & Password</h5>
+                
+                <form action="profile.php" method="POST" class="mt-3">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action_type" value="change_password">
+                    
+                    <div class="mb-3">
+                        <label for="current_password" class="form-label small fw-semibold text-secondary">Current Password</label>
+                        <input type="password" class="form-control form-control-custom" id="current_password" name="current_password" required placeholder="••••••••">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="new_password" class="form-label small fw-semibold text-secondary">New Password</label>
+                        <input type="password" class="form-control form-control-custom" id="new_password" name="new_password" required placeholder="Minimum 6 characters">
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="confirm_password" class="form-label small fw-semibold text-secondary">Confirm New Password</label>
+                        <input type="password" class="form-control form-control-custom" id="confirm_password" name="confirm_password" required placeholder="••••••••">
+                    </div>
+                    
+                    <button type="submit" class="btn btn-outline-danger rounded-3 w-100 py-2"><i class="bi bi-key-fill me-1"></i>Update Password</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right Column: User Activity Audit Trails -->
+        <div class="col-12 col-lg-6">
+            <div class="glass-card p-4 h-100">
+                <h5 class="fw-bold mb-3"><i class="bi bi-journal-text text-primary me-2"></i>My Session History</h5>
+                <p class="text-secondary small mb-4">Review recent logins and updates executed on your account details.</p>
+                
+                <div class="list-group list-group-flush" style="font-size: 0.85rem;">
+                    <?php if (count($myLogs) > 0): ?>
+                        <?php foreach ($myLogs as $log): ?>
+                            <div class="list-group-item px-0 py-3 border-0 border-bottom d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="fw-semibold text-dark d-block"><?= e($log['action']) ?></span>
+                                    <small class="text-secondary"><?= e($log['details']) ?></small>
+                                </div>
+                                <div class="text-end">
+                                    <span class="text-muted small d-block"><?= date('M d, Y', strtotime($log['created_at'])) ?></span>
+                                    <span class="text-muted font-monospace" style="font-size: 0.7rem;"><?= e($log['ip_address']) ?></span>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <div class="text-center py-5 text-muted">
+                            <i class="bi bi-clock-history fs-3 mb-2 d-block"></i>
+                            No activity logged yet.
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>
