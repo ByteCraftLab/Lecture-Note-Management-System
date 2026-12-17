@@ -6,18 +6,41 @@ document.addEventListener('DOMContentLoaded', function () {
     // 1. Dark / Light Mode Theme Toggle
     // =====================================================
     const themeToggle = document.getElementById('theme-toggle');
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    const themeToggleIcon = document.getElementById('theme-toggle-icon');
     const storedTheme  = localStorage.getItem('edu-theme');
-    const systemDark   = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const defaultTheme = storedTheme || (systemDark ? 'dark' : 'light');
+    const defaultTheme = storedTheme || 'light';
 
-    document.documentElement.setAttribute('data-theme', defaultTheme);
-    if (themeToggle) themeToggle.checked = defaultTheme === 'dark';
+    function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('edu-theme', theme);
+        if (themeToggle) themeToggle.checked = theme === 'dark';
+        if (themeToggleIcon) {
+            themeToggleIcon.className = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon-stars';
+        }
+    }
+
+    applyTheme(defaultTheme);
 
     if (themeToggle) {
         themeToggle.addEventListener('change', function () {
-            const theme = this.checked ? 'dark' : 'light';
-            document.documentElement.setAttribute('data-theme', theme);
-            localStorage.setItem('edu-theme', theme);
+            applyTheme(this.checked ? 'dark' : 'light');
+        });
+    }
+    if (themeToggleBtn) {
+        themeToggleBtn.addEventListener('click', function () {
+            const current = document.documentElement.getAttribute('data-theme') || 'light';
+            applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+    }
+
+    // Sidebar bottom account popover toggle
+    const sidebarAccountToggle = document.getElementById('sidebarAccountToggle');
+    const sidebarAccountMenu = document.getElementById('sidebarAccountMenu');
+    if (sidebarAccountToggle && sidebarAccountMenu) {
+        sidebarAccountToggle.addEventListener('click', function () {
+            const isOpen = sidebarAccountMenu.classList.toggle('is-open');
+            this.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         });
     }
 

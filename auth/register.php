@@ -31,8 +31,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             set_flash_message('danger', 'Please enter a valid email address.');
         } elseif ($password !== $confirm_password) {
             set_flash_message('danger', 'Passwords do not match.');
-        } elseif (strlen($password) < 6) {
-            set_flash_message('danger', 'Password must be at least 6 characters long.');
+        } elseif (strlen($password) < 8) {
+            set_flash_message('danger', 'Password must be at least 8 characters long.');
         } else {
             $stmt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE email = ?");
             $stmt->execute([$email]);
@@ -47,8 +47,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     log_activity($pdo, $userId, 'Registration', 'New student registered.');
 
+                    session_regenerate_id(true);
                     $_SESSION['user_id']       = $userId;
                     $_SESSION['user_name']     = $name;
+                    $_SESSION['user_email']    = $email;
                     $_SESSION['user_role']     = 'student';
                     $_SESSION['last_activity'] = time();
 
@@ -181,8 +183,8 @@ require_once __DIR__ . '/../includes/header.php';
                                class="form-control-custom"
                                autocomplete="new-password"
                                enterkeyhint="next"
-                               minlength="6"
-                               placeholder="Minimum 6 characters"
+                               minlength="8"
+                               placeholder="Minimum 8 characters"
                                required>
                         <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false">
                             <i class="bi bi-eye"></i>

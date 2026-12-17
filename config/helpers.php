@@ -1,10 +1,27 @@
 <?php
-// C:\Users\LENOVO\.gemini\antigravity-ide\scratch\lecture_notes_portal\config\helpers.php
+// config/helpers.php
 
-// Ensure session is started and timeout checked
+// Ensure session is started and security headers sent
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+
+// 0. Global HTTP Security Headers
+function send_security_headers() {
+    if (PHP_SAPI === 'cli' || headers_sent()) {
+        return;
+    }
+    header('X-Frame-Options: DENY');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';");
+    if (isset($_SESSION['user_id'])) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+    }
+}
+send_security_headers();
 
 // 1. Output escaping for XSS prevention
 function e($value) {
@@ -204,11 +221,18 @@ function handle_profile_pic_upload($file, &$error_msg) {
     }
     
     $allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-    $fileMime = mime_content_type($file['tmp_name']);
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $realMime = $finfo ? finfo_file($finfo, $file['tmp_name']) : false;
+    if ($finfo) {
+        finfo_close($finfo);
+    }
+    $imageInfo = @getimagesize($file['tmp_name']);
     $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
     
-    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp']) || !in_array($fileMime, $allowedMimes)) {
-        $error_msg = "Invalid format. Only JPG, PNG, GIF, and WEBP image formats are supported.";
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)
+        || !$realMime || !in_array($realMime, $allowedMimes, true)
+        || $imageInfo === false || !in_array($imageInfo['mime'] ?? '', $allowedMimes, true)) {
+        $error_msg = "Invalid format. Only genuine JPG, PNG, GIF, and WEBP image files are supported.";
         return false;
     }
     
@@ -230,9 +254,8 @@ function validate_post_request() {
     }
     if (!isset($_POST['csrf_token']) || !validate_csrf_token($_POST['csrf_token'])) {
         set_flash_message('danger', 'CSRF verification failed. Form submission rejected.');
-        $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https://' : 'http://';
-        $host = $_SERVER['HTTP_HOST'];
-        header("Location: " . $protocol . $host . $_SERVER['REQUEST_URI']);
+        $fallback = defined('BASE_URL') ? BASE_URL . '/index.php' : '/index.php';
+        header("Location: " . $fallback);
         exit;
     }
     return true;

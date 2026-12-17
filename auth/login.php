@@ -26,29 +26,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($email) || empty($password)) {
             set_flash_message('danger', 'Please enter both email and password.');
         } else {
-            $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ?");
-            $stmt->execute([$email]);
-            $user = $stmt->fetch();
-
-            if ($user && password_verify($password, $user['password'])) {
-                session_regenerate_id(true);
-                $_SESSION['user_id']       = $user['id'];
-                $_SESSION['user_name']     = $user['name'];
-                $_SESSION['user_role']     = $user['role'];
-                $_SESSION['last_activity'] = time();
-
-                log_activity($pdo, $user['id'], 'Login', 'Logged in successfully.');
-
-                switch ($user['role']) {
-                    case 'admin':    header("Location: " . BASE_URL . "/admin/dashboard.php");    break;
-                    case 'lecturer': header("Location: " . BASE_URL . "/lecturer/dashboard.php"); break;
-                    case 'student':  header("Location: " . BASE_URL . "/student/dashboard.php");  break;
-                    default:         header("Location: " . BASE_URL . "/auth/login.php");         break;
-                }
-                exit;
+            // Brute-force protection: limit to 5 failed attempts per IP in 15 minutes
+            $clientIp = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+            $rateStmt = $pdo->prepare("
+                SELECT COUNT(*) FROM activity_logs
+                WHERE action = 'Failed Login'
+                  AND ip_address = :ip
+                  AND created_at >= (NOW() - INTERVAL 15 MINUTE)
+            ");
+            $rateStmt->execute([':ip' => $clientIp]);
+            if ((int) $rateStmt->fetchColumn() >= 5) {
+                set_flash_message('danger', 'Too many failed sign-in attempts. Please wait 15 minutes before trying again.');
             } else {
-                log_activity($pdo, null, 'Failed Login', 'Failed login attempt: ' . $email);
-                set_flash_message('danger', 'Invalid email or password. Please try again.');
+                $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ?");
+                $stmt->execute([$email]);
+                $user = $stmt->fetch();
+
+                if ($user && password_verify($password, $user['password'])) {
+                    session_regenerate_id(true);
+                    $_SESSION['user_id']       = $user['id'];
+                    $_SESSION['user_name']     = $user['name'];
+                    $_SESSION['user_email']    = $user['email'];
+                    $_SESSION['user_role']     = $user['role'];
+                    $_SESSION['last_activity'] = time();
+
+                    log_activity($pdo, $user['id'], 'Login', 'Logged in successfully.');
+
+                    switch ($user['role']) {
+                        case 'admin':    header("Location: " . BASE_URL . "/admin/dashboard.php");    break;
+                        case 'lecturer': header("Location: " . BASE_URL . "/lecturer/dashboard.php"); break;
+                        case 'student':  header("Location: " . BASE_URL . "/student/dashboard.php");  break;
+                        default:         header("Location: " . BASE_URL . "/auth/login.php");         break;
+                    }
+                    exit;
+                } else {
+                    log_activity($pdo, null, 'Failed Login', 'Failed login attempt: ' . $email);
+                    set_flash_message('danger', 'Invalid email or password. Please try again.');
+                }
             }
         }
     }
