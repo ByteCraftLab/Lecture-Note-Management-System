@@ -2,12 +2,18 @@
 // auth/login.php
 
 $pageTitle = "Sign In — EduNotes Portal";
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/helpers.php';
+
+check_session_timeout();
 
 // Redirect if already logged in
 if (isset($_SESSION['user_id'], $_SESSION['user_role'])) {
-    header("Location: " . BASE_URL . "/" . $_SESSION['user_role'] . "/dashboard.php");
-    exit;
+    switch ($_SESSION['user_role']) {
+        case 'admin':    header("Location: " . BASE_URL . "/admin/dashboard.php");    exit;
+        case 'lecturer': header("Location: " . BASE_URL . "/lecturer/dashboard.php"); exit;
+        case 'student':  header("Location: " . BASE_URL . "/student/dashboard.php");  exit;
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -37,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     case 'admin':    header("Location: " . BASE_URL . "/admin/dashboard.php");    break;
                     case 'lecturer': header("Location: " . BASE_URL . "/lecturer/dashboard.php"); break;
                     case 'student':  header("Location: " . BASE_URL . "/student/dashboard.php");  break;
+                    default:         header("Location: " . BASE_URL . "/auth/login.php");         break;
                 }
                 exit;
             } else {
@@ -46,6 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
+require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <!-- AUTH PAGE LAYOUT -->
@@ -139,11 +148,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
             <div id="notice-admin" class="role-notice auth-notice" style="display:none;">
                 <i class="bi bi-info-circle-fill"></i>
-                <span>Administrator login. Default: <strong>admin@university.edu</strong> / <strong>AdminPassword123</strong></span>
+                <span>Administrator login. Sign in with your administrator credentials.</span>
             </div>
 
             <!-- Sign In Form -->
-            <form action="login.php" method="POST" id="login-form" novalidate>
+            <form action="<?= BASE_URL ?>/auth/login.php" method="POST" id="login-form" novalidate>
                 <?= csrf_field() ?>
 
                 <div class="form-group">
@@ -191,7 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <!-- Register Link -->
             <div class="auth-footer-link">
-                New student? <a href="register.php">Create an account</a>
+                New student? <a href="<?= BASE_URL ?>/auth/register.php">Create an account</a>
             </div>
         </div>
     </div>

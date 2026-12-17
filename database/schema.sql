@@ -70,7 +70,45 @@ CREATE TABLE IF NOT EXISTS `activity_logs` (
     CONSTRAINT `fk_logs_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Indexes for performance optimization
-CREATE INDEX `idx_notes_course_id` ON `lecture_notes` (`course_id`);
-CREATE INDEX `idx_notes_lecturer_id` ON `lecture_notes` (`lecturer_id`);
-CREATE INDEX `idx_logs_user_id` ON `activity_logs` (`user_id`);
+-- Indexes for performance optimization (idempotent creation)
+SET @idx_exists := (
+    SELECT COUNT(*) FROM information_schema.statistics
+    WHERE table_schema = DATABASE()
+      AND table_name = 'lecture_notes'
+      AND index_name = 'idx_notes_course_id'
+);
+SET @sql := IF(@idx_exists = 0,
+    'CREATE INDEX `idx_notes_course_id` ON `lecture_notes` (`course_id`)',
+    'SELECT ''Index idx_notes_course_id already exists, skipping'' AS info'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @idx_exists := (
+    SELECT COUNT(*) FROM information_schema.statistics
+    WHERE table_schema = DATABASE()
+      AND table_name = 'lecture_notes'
+      AND index_name = 'idx_notes_lecturer_id'
+);
+SET @sql := IF(@idx_exists = 0,
+    'CREATE INDEX `idx_notes_lecturer_id` ON `lecture_notes` (`lecturer_id`)',
+    'SELECT ''Index idx_notes_lecturer_id already exists, skipping'' AS info'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @idx_exists := (
+    SELECT COUNT(*) FROM information_schema.statistics
+    WHERE table_schema = DATABASE()
+      AND table_name = 'activity_logs'
+      AND index_name = 'idx_logs_user_id'
+);
+SET @sql := IF(@idx_exists = 0,
+    'CREATE INDEX `idx_logs_user_id` ON `activity_logs` (`user_id`)',
+    'SELECT ''Index idx_logs_user_id already exists, skipping'' AS info'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;

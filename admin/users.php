@@ -38,7 +38,7 @@ if ($action === 'delete') {
             set_flash_message('danger', 'User record not found.');
         }
     }
-    header("Location: users.php");
+    header("Location: " . BASE_URL . "/admin/users.php");
     exit;
 }
 
@@ -46,7 +46,7 @@ if ($action === 'delete') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_POST['csrf_token']) || !validate_csrf_token($_POST['csrf_token'])) {
         set_flash_message('danger', 'CSRF validation mismatch.');
-        header("Location: users.php");
+        header("Location: " . BASE_URL . "/admin/users.php");
         exit;
     }
     
@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (empty($error)) {
                         log_activity($pdo, $_SESSION['user_id'], 'Update User', "Updated user info: {$name} ({$email})");
                         set_flash_message('success', "User '{$name}' updated successfully.");
-                        header("Location: users.php");
+                        header("Location: " . BASE_URL . "/admin/users.php");
                         exit;
                     }
                 } catch (PDOException $e) {
@@ -120,7 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         
                         log_activity($pdo, $_SESSION['user_id'], 'Create User', "Created user: {$name} ({$email}), Role: {$role}");
                         set_flash_message('success', "User '{$name}' created successfully.");
-                        header("Location: users.php");
+                        header("Location: " . BASE_URL . "/admin/users.php");
                         exit;
                     } catch (PDOException $e) {
                         $error = "Failed to create user record. Please try again.";
@@ -143,7 +143,7 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="dashboard.php" class="text-decoration-none">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/admin/dashboard.php" class="text-decoration-none">Dashboard</a></li>
             <li class="breadcrumb-item active" aria-current="page">Users</li>
         </ol>
     </nav>
@@ -159,7 +159,7 @@ require_once __DIR__ . '/../includes/header.php';
             $editUser = $stmt->fetch();
             if (!$editUser) {
                 set_flash_message('danger', 'User not found.');
-                header("Location: users.php");
+                header("Location: " . BASE_URL . "/admin/users.php");
                 exit;
             }
         }
@@ -174,7 +174,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </h4>
                     <p class="text-secondary small mb-4">Complete the fields below to add or update credentials.</p>
                     
-                    <form action="users.php?action=<?= $action ?>" method="POST">
+                    <form action="<?= BASE_URL ?>/admin/users.php?action=<?= $action ?>" method="POST">
                         <?= csrf_field() ?>
                         <input type="hidden" name="user_id" value="<?= $editUser ? (int)$editUser['id'] : 0 ?>">
                         
@@ -211,7 +211,7 @@ require_once __DIR__ . '/../includes/header.php';
                         
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary-custom px-4">Save Changes</button>
-                            <a href="users.php" class="btn btn-outline-secondary rounded-3 px-4">Cancel</a>
+                            <a href="<?= BASE_URL ?>/admin/users.php" class="btn btn-outline-secondary rounded-3 px-4">Cancel</a>
                         </div>
                     </form>
                 </div>
@@ -276,7 +276,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <p class="text-secondary small mb-0">Search, edit, delete, and view student & staff accounts.</p>
                 </div>
                 <div class="col-12 col-md-5">
-                    <form action="users.php" method="GET" class="d-flex gap-2">
+                    <form action="<?= BASE_URL ?>/admin/users.php" method="GET" class="d-flex gap-2">
                         <input type="text" name="search" id="live-search-input" class="form-control form-control-custom" placeholder="Search by name or email..." value="<?= e($search) ?>">
                         <select name="role" class="form-select form-select-custom w-auto" onchange="this.form.submit()">
                             <option value="">All Roles</option>
@@ -285,12 +285,12 @@ require_once __DIR__ . '/../includes/header.php';
                             <option value="admin" <?= $roleFilter === 'admin' ? 'selected' : '' ?>>Admins</option>
                         </select>
                         <?php if ($search !== '' || $roleFilter !== ''): ?>
-                            <a href="users.php" class="btn btn-outline-secondary rounded-3"><i class="bi bi-x-lg"></i></a>
+                            <a href="<?= BASE_URL ?>/admin/users.php" class="btn btn-outline-secondary rounded-3"><i class="bi bi-x-lg"></i></a>
                         <?php endif; ?>
                     </form>
                 </div>
                 <div class="col-12 col-md-3 text-md-end">
-                    <a href="users.php?action=create" class="btn btn-primary-custom w-100 w-md-auto">
+                    <a href="<?= BASE_URL ?>/admin/users.php?action=create" class="btn btn-primary-custom w-100 w-md-auto">
                         <i class="bi bi-person-plus-fill me-2"></i>Add User
                     </a>
                 </div>
@@ -317,7 +317,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <td>
                                         <div class="d-flex align-items-center">
                                             <?php if ($user['profile_picture'] && file_exists(__DIR__ . '/../uploads/profiles/' . $user['profile_picture'])): ?>
-                                                <img src="/uploads/profiles/<?= e($user['profile_picture']) ?>" alt="Avatar" class="profile-avatar me-3">
+                                                <img src="<?= BASE_URL ?>/uploads/profiles/<?= e($user['profile_picture']) ?>" alt="Avatar" class="profile-avatar me-3">
                                             <?php else: ?>
                                                 <div class="profile-avatar bg-primary text-white d-flex align-items-center justify-content-center me-3 fw-semibold">
                                                     <?= strtoupper(substr($user['name'], 0, 1)) ?>
@@ -349,10 +349,10 @@ require_once __DIR__ . '/../includes/header.php';
                                     </td>
                                     <td class="text-end">
                                         <div class="d-flex justify-content-end gap-1">
-                                            <a href="users.php?action=edit&id=<?= (int)$user['id'] ?>" class="btn btn-sm btn-outline-primary rounded-3" title="Edit Profile Details">
+                                            <a href="<?= BASE_URL ?>/admin/users.php?action=edit&id=<?= (int)$user['id'] ?>" class="btn btn-sm btn-outline-primary rounded-3" title="Edit Profile Details">
                                                 <i class="bi bi-pencil-square"></i>
                                             </a>
-                                            <a href="users.php?action=delete&id=<?= (int)$user['id'] ?>&csrf_token=<?= generate_csrf_token() ?>" 
+                                            <a href="<?= BASE_URL ?>/admin/users.php?action=delete&id=<?= (int)$user['id'] ?>&csrf_token=<?= generate_csrf_token() ?>" 
                                                class="btn btn-sm btn-outline-danger rounded-3" 
                                                onclick="return confirmDelete('Are you sure you want to delete user <?= e($user['name']) ?>? All notes and course assignments mapped to this user will be removed.');"
                                                title="Delete User Account">
@@ -381,17 +381,17 @@ require_once __DIR__ . '/../includes/header.php';
                         <ul class="pagination pagination-sm justify-content-end mb-0">
                             <!-- Prev page -->
                             <li class="page-item <?= $page <= 1 ? 'disabled' : '' ?>">
-                                <a class="page-link" href="users.php?page=<?= $page - 1 ?>&search=<?= urlencode($search) ?>&role=<?= urlencode($roleFilter) ?>"><i class="bi bi-chevron-left"></i></a>
+                                <a class="page-link" href="<?= BASE_URL ?>/admin/users.php?page=<?= $page - 1 ?>&search=<?= urlencode($search) ?>&role=<?= urlencode($roleFilter) ?>"><i class="bi bi-chevron-left"></i></a>
                             </li>
                             <!-- Numeric pages -->
                             <?php for ($i = 1; $i <= $totalPages; $i++): ?>
                                 <li class="page-item <?= $page === $i ? 'active' : '' ?>">
-                                    <a class="page-link" href="users.php?page=<?= $i ?>&search=<?= urlencode($search) ?>&role=<?= urlencode($roleFilter) ?>"><?= $i ?></a>
+                                    <a class="page-link" href="<?= BASE_URL ?>/admin/users.php?page=<?= $i ?>&search=<?= urlencode($search) ?>&role=<?= urlencode($roleFilter) ?>"><?= $i ?></a>
                                 </li>
                             <?php endfor; ?>
                             <!-- Next page -->
                             <li class="page-item <?= $page >= $totalPages ? 'disabled' : '' ?>">
-                                <a class="page-link" href="users.php?page=<?= $page + 1 ?>&search=<?= urlencode($search) ?>&role=<?= urlencode($roleFilter) ?>"><i class="bi bi-chevron-right"></i></a>
+                                <a class="page-link" href="<?= BASE_URL ?>/admin/users.php?page=<?= $page + 1 ?>&search=<?= urlencode($search) ?>&role=<?= urlencode($roleFilter) ?>"><i class="bi bi-chevron-right"></i></a>
                             </li>
                         </ul>
                     </nav>

@@ -204,7 +204,7 @@ if (empty($courseLabels)) { $courseLabels = ['No Courses']; $courseCounts = [0];
                     <i class="bi bi-sliders"></i> Quick Actions
                 </div>
 
-                <a href="users.php?action=create" class="quick-action-item">
+                <a href="<?= BASE_URL ?>/admin/users.php?action=create" class="quick-action-item">
                     <div class="quick-action-icon indigo" style="background:var(--primary-light);color:var(--primary);">
                         <i class="bi bi-person-plus-fill"></i>
                     </div>
@@ -215,7 +215,7 @@ if (empty($courseLabels)) { $courseLabels = ['No Courses']; $courseCounts = [0];
                     <i class="bi bi-chevron-right ms-auto" style="color:var(--text-muted);font-size:0.8rem;"></i>
                 </a>
 
-                <a href="courses.php?action=create" class="quick-action-item">
+                <a href="<?= BASE_URL ?>/admin/courses.php?action=create" class="quick-action-item">
                     <div class="quick-action-icon" style="background:rgba(16,185,129,0.1);color:var(--accent-emerald);">
                         <i class="bi bi-file-earmark-plus-fill"></i>
                     </div>
@@ -226,7 +226,7 @@ if (empty($courseLabels)) { $courseLabels = ['No Courses']; $courseCounts = [0];
                     <i class="bi bi-chevron-right ms-auto" style="color:var(--text-muted);font-size:0.8rem;"></i>
                 </a>
 
-                <a href="assignments.php" class="quick-action-item">
+                <a href="<?= BASE_URL ?>/admin/assignments.php" class="quick-action-item">
                     <div class="quick-action-icon" style="background:rgba(245,158,11,0.1);color:var(--accent-amber);">
                         <i class="bi bi-link-45deg"></i>
                     </div>

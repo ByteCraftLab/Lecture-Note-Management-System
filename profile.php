@@ -16,7 +16,7 @@ $success = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_POST['csrf_token']) || !validate_csrf_token($_POST['csrf_token'])) {
         set_flash_message('danger', 'CSRF verification failed. Action rejected.');
-        header("Location: profile.php");
+        header("Location: " . BASE_URL . "/profile.php");
         exit;
     }
     
@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['user_name'] = $name; // Update active session name
                     log_activity($pdo, $userId, 'Update Profile', 'Updated personal profile details.');
                     set_flash_message('success', 'Profile details updated successfully.');
-                    header("Location: profile.php");
+                    header("Location: " . BASE_URL . "/profile.php");
                     exit;
                 }
             } catch (PDOException $e) {
@@ -97,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     
                     log_activity($pdo, $userId, 'Change Password', 'Changed account password.');
                     set_flash_message('success', 'Password updated successfully.');
-                    header("Location: profile.php");
+                    header("Location: " . BASE_URL . "/profile.php");
                     exit;
                 } catch (PDOException $e) {
                     $error = "Failed to update password in database.";
@@ -128,14 +128,14 @@ $logsStmt = $pdo->prepare("
 $logsStmt->execute([$userId]);
 $myLogs = $logsStmt->fetchAll();
 
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/includes/header.php';
 ?>
 
 <div class="container-fluid px-0">
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="index.php" class="text-decoration-none">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/index.php" class="text-decoration-none">Dashboard</a></li>
             <li class="breadcrumb-item active" aria-current="page">Profile Settings</li>
         </ol>
     </nav>
@@ -147,13 +147,13 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="glass-card p-4 mb-4">
                 <h5 class="fw-bold mb-3"><i class="bi bi-person-circle text-primary me-2"></i>Personal Profile</h5>
                 
-                <form action="profile.php" method="POST" enctype="multipart/form-data" class="mt-4">
+                <form action="<?= BASE_URL ?>/profile.php" method="POST" enctype="multipart/form-data" class="mt-4">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action_type" value="update_profile">
                     
                     <div class="text-center mb-4">
                         <?php if ($user['profile_picture'] && file_exists(__DIR__ . '/uploads/profiles/' . $user['profile_picture'])): ?>
-                            <img src="/uploads/profiles/<?= e($user['profile_picture']) ?>" alt="Avatar" class="profile-avatar-lg mb-3">
+                            <img src="<?= BASE_URL ?>/uploads/profiles/<?= e($user['profile_picture']) ?>" alt="Avatar" class="profile-avatar-lg mb-3">
                         <?php else: ?>
                             <div class="profile-avatar-lg bg-primary text-white d-inline-flex align-items-center justify-content-center mb-3 fw-bold" style="font-size: 3rem;">
                                 <?= strtoupper(substr($user['name'] ?? 'U', 0, 1)) ?>
@@ -185,7 +185,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="glass-card p-4">
                 <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock text-primary me-2"></i>Security & Password</h5>
                 
-                <form action="profile.php" method="POST" class="mt-3">
+                <form action="<?= BASE_URL ?>/profile.php" method="POST" class="mt-3">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action_type" value="change_password">
                     
@@ -241,4 +241,4 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

@@ -102,7 +102,7 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="dashboard.php" class="text-decoration-none">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/student/dashboard.php" class="text-decoration-none">Dashboard</a></li>
             <li class="breadcrumb-item active" aria-current="page">Lecture Notes</li>
         </ol>
     </nav>
@@ -115,7 +115,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <p class="text-secondary small mb-0">Browse and download PDF files for your enrolled classes.</p>
             </div>
             <div class="col-12 col-md-7">
-                <form action="notes.php" method="GET" class="d-flex gap-2">
+                <form action="<?= BASE_URL ?>/student/notes.php" method="GET" class="d-flex gap-2">
                     <input type="text" name="search" id="live-search-input" class="form-control form-control-custom" placeholder="Search titles, sql, web..." value="<?= e($search) ?>">
                     
                     <select name="course_filter" class="form-select form-select-custom w-auto" onchange="this.form.submit()">
@@ -128,7 +128,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </select>
                     
                     <?php if ($search !== '' || $courseFilter > 0): ?>
-                        <a href="notes.php" class="btn btn-outline-secondary rounded-3"><i class="bi bi-x-lg"></i></a>
+                        <a href="<?= BASE_URL ?>/student/notes.php" class="btn btn-outline-secondary rounded-3"><i class="bi bi-x-lg"></i></a>
                     <?php endif; ?>
                 </form>
             </div>
@@ -170,7 +170,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end align-items-center gap-3">
                                         <span class="text-muted small font-monospace"><i class="bi bi-download me-1"></i><?= (int)$note['download_count'] ?></span>
-                                        <a href="../download.php?file=<?= urlencode($note['filename']) ?>" class="btn btn-sm btn-primary-custom px-3 py-1.5" style="font-size: 0.8rem;">
+                                        <a href="<?= BASE_URL ?>/download.php?file=<?= urlencode($note['filename']) ?>" class="btn btn-sm btn-primary-custom px-3 py-1.5" style="font-size: 0.8rem;">
                                             <i class="bi bi-arrow-down-circle-fill me-1"></i>Download
                                         </a>
                                     </div>
@@ -199,15 +199,15 @@ require_once __DIR__ . '/../includes/header.php';
                 <nav aria-label="Notes pagination">
                     <ul class="pagination pagination-sm justify-content-end mb-0">
                         <li class="page-item <?= $page <= 1 ? 'disabled' : '' ?>">
-                            <a class="page-link" href="notes.php?page=<?= $page - 1 ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><i class="bi bi-chevron-left"></i></a>
+                            <a class="page-link" href="<?= BASE_URL ?>/student/notes.php?page=<?= $page - 1 ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><i class="bi bi-chevron-left"></i></a>
                         </li>
                         <?php for ($i = 1; $i <= $totalPages; $i++): ?>
                             <li class="page-item <?= $page === $i ? 'active' : '' ?>">
-                                <a class="page-link" href="notes.php?page=<?= $i ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><?= $i ?></a>
+                                <a class="page-link" href="<?= BASE_URL ?>/student/notes.php?page=<?= $i ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><?= $i ?></a>
                             </li>
                         <?php endfor; ?>
                         <li class="page-item <?= $page >= $totalPages ? 'disabled' : '' ?>">
-                            <a class="page-link" href="notes.php?page=<?= $page + 1 ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><i class="bi bi-chevron-right"></i></a>
+                            <a class="page-link" href="<?= BASE_URL ?>/student/notes.php?page=<?= $page + 1 ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><i class="bi bi-chevron-right"></i></a>
                         </li>
                     </ul>
                 </nav>

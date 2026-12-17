@@ -59,7 +59,7 @@ if (isset($_GET['action']) && isset($_GET['id'])) {
             }
         }
     }
-    header("Location: assignments.php");
+    header("Location: " . BASE_URL . "/admin/assignments.php");
     exit;
 }
 
@@ -67,7 +67,7 @@ if (isset($_GET['action']) && isset($_GET['id'])) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_POST['csrf_token']) || !validate_csrf_token($_POST['csrf_token'])) {
         set_flash_message('danger', 'CSRF verification mismatch.');
-        header("Location: assignments.php");
+        header("Location: " . BASE_URL . "/admin/assignments.php");
         exit;
     }
     
@@ -102,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     
                     log_activity($pdo, $_SESSION['user_id'], 'Assign Lecturer', "Assigned course {$courseCode} to lecturer {$lecturerName}");
                     set_flash_message('success', "Successfully assigned course {$courseCode} to lecturer {$lecturerName}.");
-                    header("Location: assignments.php");
+                    header("Location: " . BASE_URL . "/admin/assignments.php");
                     exit;
                 } catch (PDOException $e) {
                     $error = "Database error while storing lecturer assignment.";
@@ -138,7 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     
                     log_activity($pdo, $_SESSION['user_id'], 'Register Student', "Registered student {$studentName} to course {$courseCode}");
                     set_flash_message('success', "Successfully registered student {$studentName} for course {$courseCode}.");
-                    header("Location: assignments.php");
+                    header("Location: " . BASE_URL . "/admin/assignments.php");
                     exit;
                 } catch (PDOException $e) {
                     $error = "Database error while registering student.";
@@ -182,7 +182,7 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="dashboard.php" class="text-decoration-none">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/admin/dashboard.php" class="text-decoration-none">Dashboard</a></li>
             <li class="breadcrumb-item active" aria-current="page">Assignments</li>
         </ol>
     </nav>
@@ -200,7 +200,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="col-12 col-md-6">
             <div class="glass-card p-4 h-100">
                 <h5 class="fw-bold mb-3"><i class="bi bi-person-workspace text-primary me-2"></i>Assign Lecturer to Course</h5>
-                <form action="assignments.php" method="POST">
+                <form action="<?= BASE_URL ?>/admin/assignments.php" method="POST">
                     <?= csrf_field() ?>
                     <input type="hidden" name="form_type" value="assign_lecturer">
                     
@@ -233,7 +233,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="col-12 col-md-6">
             <div class="glass-card p-4 h-100">
                 <h5 class="fw-bold mb-3"><i class="bi bi-mortarboard-fill text-success me-2"></i>Register Student for Course</h5>
-                <form action="assignments.php" method="POST">
+                <form action="<?= BASE_URL ?>/admin/assignments.php" method="POST">
                     <?= csrf_field() ?>
                     <input type="hidden" name="form_type" value="register_student">
                     
@@ -311,7 +311,7 @@ require_once __DIR__ . '/../includes/header.php';
                                             <span class="small text-secondary"><?= e($la['course_name']) ?></span>
                                         </td>
                                         <td class="text-end">
-                                            <a href="assignments.php?action=remove_lecturer&id=<?= (int)$la['id'] ?>&csrf_token=<?= generate_csrf_token() ?>" 
+                                            <a href="<?= BASE_URL ?>/admin/assignments.php?action=remove_lecturer&id=<?= (int)$la['id'] ?>&csrf_token=<?= generate_csrf_token() ?>" 
                                                class="btn btn-sm btn-outline-danger rounded-3" 
                                                onclick="return confirmDelete('Are you sure you want to remove assignment for <?= e($la['course_code']) ?> from lecturer <?= e($la['lecturer_name']) ?>?');"
                                                title="Remove Assignment">
@@ -359,7 +359,7 @@ require_once __DIR__ . '/../includes/header.php';
                                             <span class="small text-secondary"><?= e($sr['course_name']) ?></span>
                                         </td>
                                         <td class="text-end">
-                                            <a href="assignments.php?action=remove_student&id=<?= (int)$sr['id'] ?>&csrf_token=<?= generate_csrf_token() ?>" 
+                                            <a href="<?= BASE_URL ?>/admin/assignments.php?action=remove_student&id=<?= (int)$sr['id'] ?>&csrf_token=<?= generate_csrf_token() ?>" 
                                                class="btn btn-sm btn-outline-danger rounded-3" 
                                                onclick="return confirmDelete('Are you sure you want to unregister <?= e($sr['student_name']) ?> from course <?= e($sr['course_code']) ?>?');"
                                                title="Remove Registration">

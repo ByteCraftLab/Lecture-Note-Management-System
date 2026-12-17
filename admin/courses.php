@@ -34,7 +34,7 @@ if ($action === 'delete') {
             set_flash_message('danger', 'Course record not found.');
         }
     }
-    header("Location: courses.php");
+    header("Location: " . BASE_URL . "/admin/courses.php");
     exit;
 }
 
@@ -42,7 +42,7 @@ if ($action === 'delete') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_POST['csrf_token']) || !validate_csrf_token($_POST['csrf_token'])) {
         set_flash_message('danger', 'CSRF validation mismatch.');
-        header("Location: courses.php");
+        header("Location: " . BASE_URL . "/admin/courses.php");
         exit;
     }
     
@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt->execute([$course_code, $course_name, $courseId]);
                     log_activity($pdo, $_SESSION['user_id'], 'Update Course', "Updated course: {$course_code} - {$course_name}");
                     set_flash_message('success', "Course '{$course_code}' updated successfully.");
-                    header("Location: courses.php");
+                    header("Location: " . BASE_URL . "/admin/courses.php");
                     exit;
                 } catch (PDOException $e) {
                     $error = "Failed to update course database record.";
@@ -84,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt->execute([$course_code, $course_name]);
                     log_activity($pdo, $_SESSION['user_id'], 'Create Course', "Created course: {$course_code} - {$course_name}");
                     set_flash_message('success', "Course '{$course_code}' created successfully.");
-                    header("Location: courses.php");
+                    header("Location: " . BASE_URL . "/admin/courses.php");
                     exit;
                 } catch (PDOException $e) {
                     $error = "Failed to insert course record into database.";
@@ -105,7 +105,7 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="dashboard.php" class="text-decoration-none">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/admin/dashboard.php" class="text-decoration-none">Dashboard</a></li>
             <li class="breadcrumb-item active" aria-current="page">Courses</li>
         </ol>
     </nav>
@@ -121,7 +121,7 @@ require_once __DIR__ . '/../includes/header.php';
             $editCourse = $stmt->fetch();
             if (!$editCourse) {
                 set_flash_message('danger', 'Course record not found.');
-                header("Location: courses.php");
+                header("Location: " . BASE_URL . "/admin/courses.php");
                 exit;
             }
         }
@@ -136,7 +136,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </h4>
                     <p class="text-secondary small mb-4">Complete the fields below to add or update academic modules.</p>
                     
-                    <form action="courses.php?action=<?= $action ?>" method="POST">
+                    <form action="<?= BASE_URL ?>/admin/courses.php?action=<?= $action ?>" method="POST">
                         <?= csrf_field() ?>
                         <input type="hidden" name="course_id" value="<?= $editCourse ? (int)$editCourse['id'] : 0 ?>">
                         
@@ -153,7 +153,7 @@ require_once __DIR__ . '/../includes/header.php';
                         
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary-custom px-4">Save Course</button>
-                            <a href="courses.php" class="btn btn-outline-secondary rounded-3 px-4">Cancel</a>
+                            <a href="<?= BASE_URL ?>/admin/courses.php" class="btn btn-outline-secondary rounded-3 px-4">Cancel</a>
                         </div>
                     </form>
                 </div>
@@ -210,15 +210,15 @@ require_once __DIR__ . '/../includes/header.php';
                     <p class="text-secondary small mb-0">Create, modify and search active system courses.</p>
                 </div>
                 <div class="col-12 col-md-4">
-                    <form action="courses.php" method="GET" class="d-flex gap-2">
+                    <form action="<?= BASE_URL ?>/admin/courses.php" method="GET" class="d-flex gap-2">
                         <input type="text" name="search" id="live-search-input" class="form-control form-control-custom" placeholder="Search code or title..." value="<?= e($search) ?>">
                         <?php if ($search !== ''): ?>
-                            <a href="courses.php" class="btn btn-outline-secondary rounded-3"><i class="bi bi-x-lg"></i></a>
+                            <a href="<?= BASE_URL ?>/admin/courses.php" class="btn btn-outline-secondary rounded-3"><i class="bi bi-x-lg"></i></a>
                         <?php endif; ?>
                     </form>
                 </div>
                 <div class="col-12 col-md-3 text-md-end">
-                    <a href="courses.php?action=create" class="btn btn-primary-custom w-100 w-md-auto">
+                    <a href="<?= BASE_URL ?>/admin/courses.php?action=create" class="btn btn-primary-custom w-100 w-md-auto">
                         <i class="bi bi-file-earmark-plus-fill me-2"></i>New Course
                     </a>
                 </div>
@@ -254,10 +254,10 @@ require_once __DIR__ . '/../includes/header.php';
                                     </td>
                                     <td class="text-end">
                                         <div class="d-flex justify-content-end gap-1">
-                                            <a href="courses.php?action=edit&id=<?= (int)$course['id'] ?>" class="btn btn-sm btn-outline-primary rounded-3" title="Edit Course Info">
+                                            <a href="<?= BASE_URL ?>/admin/courses.php?action=edit&id=<?= (int)$course['id'] ?>" class="btn btn-sm btn-outline-primary rounded-3" title="Edit Course Info">
                                                 <i class="bi bi-pencil-square"></i>
                                             </a>
-                                            <a href="courses.php?action=delete&id=<?= (int)$course['id'] ?>&csrf_token=<?= generate_csrf_token() ?>" 
+                                            <a href="<?= BASE_URL ?>/admin/courses.php?action=delete&id=<?= (int)$course['id'] ?>&csrf_token=<?= generate_csrf_token() ?>" 
                                                class="btn btn-sm btn-outline-danger rounded-3" 
                                                onclick="return confirmDelete('Are you sure you want to delete course <?= e($course['course_code']) ?>? All associated lecture notes and student registration links will be deleted permanent.');"
                                                title="Delete Course">
@@ -285,15 +285,15 @@ require_once __DIR__ . '/../includes/header.php';
                     <nav aria-label="Courses pagination">
                         <ul class="pagination pagination-sm justify-content-end mb-0">
                             <li class="page-item <?= $page <= 1 ? 'disabled' : '' ?>">
-                                <a class="page-link" href="courses.php?page=<?= $page - 1 ?>&search=<?= urlencode($search) ?>"><i class="bi bi-chevron-left"></i></a>
+                                <a class="page-link" href="<?= BASE_URL ?>/admin/courses.php?page=<?= $page - 1 ?>&search=<?= urlencode($search) ?>"><i class="bi bi-chevron-left"></i></a>
                             </li>
                             <?php for ($i = 1; $i <= $totalPages; $i++): ?>
                                 <li class="page-item <?= $page === $i ? 'active' : '' ?>">
-                                    <a class="page-link" href="courses.php?page=<?= $i ?>&search=<?= urlencode($search) ?>"><?= $i ?></a>
+                                    <a class="page-link" href="<?= BASE_URL ?>/admin/courses.php?page=<?= $i ?>&search=<?= urlencode($search) ?>"><?= $i ?></a>
                                 </li>
                             <?php endfor; ?>
                             <li class="page-item <?= $page >= $totalPages ? 'disabled' : '' ?>">
-                                <a class="page-link" href="courses.php?page=<?= $page + 1 ?>&search=<?= urlencode($search) ?>"><i class="bi bi-chevron-right"></i></a>
+                                <a class="page-link" href="<?= BASE_URL ?>/admin/courses.php?page=<?= $page + 1 ?>&search=<?= urlencode($search) ?>"><i class="bi bi-chevron-right"></i></a>
                             </li>
                         </ul>
                     </nav>

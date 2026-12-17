@@ -12,16 +12,37 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Determine the base URL path dynamically (supports subdirectories like /lecture_notes_portal)
-$scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
-$projectPath = '';
-if (strpos($scriptName, '/lecture_notes_portal') !== false) {
-    $projectPath = '/lecture_notes_portal';
+// Dynamically detect the project's base path and full BASE_URL (works in htdocs root or any subfolder)
+if (!defined('BASE_PATH')) {
+    $projectRoot = str_replace('\\', '/', realpath(__DIR__ . '/..') ?: (__DIR__ . '/..'));
+    $detectedPath = '';
+
+    $scriptFilename = $_SERVER['SCRIPT_FILENAME'] ?? '';
+    $resolvedScript = $scriptFilename ? str_replace('\\', '/', realpath($scriptFilename) ?: $scriptFilename) : '';
+    $scriptName     = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+
+    if ($resolvedScript !== '' && $scriptName !== '' && strpos($resolvedScript, $projectRoot) === 0) {
+        $relativeScript = substr($resolvedScript, strlen($projectRoot));
+        if ($relativeScript !== '' && substr($scriptName, -strlen($relativeScript)) === $relativeScript) {
+            $detectedPath = substr($scriptName, 0, -strlen($relativeScript));
+        }
+    } elseif (!empty($_SERVER['DOCUMENT_ROOT'])) {
+        $docRoot = rtrim(str_replace('\\', '/', realpath($_SERVER['DOCUMENT_ROOT']) ?: $_SERVER['DOCUMENT_ROOT']), '/');
+        if ($docRoot !== '' && strpos($projectRoot, $docRoot) === 0) {
+            $detectedPath = substr($projectRoot, strlen($docRoot));
+        }
+    }
+
+    define('BASE_PATH', rtrim($detectedPath, '/'));
 }
-$protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https://' : 'http://';
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+
 if (!defined('BASE_URL')) {
-    define('BASE_URL', $protocol . $host . $projectPath);
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443)
+        || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+    $protocol = $isHttps ? 'https://' : 'http://';
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    define('BASE_URL', $protocol . $host . BASE_PATH);
 }
 
 

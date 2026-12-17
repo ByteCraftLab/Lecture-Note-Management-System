@@ -57,7 +57,7 @@ if ($action === 'delete') {
             set_flash_message('danger', 'Note not found or unauthorized deletion attempt.');
         }
     }
-    header("Location: notes.php");
+    header("Location: " . BASE_URL . "/lecturer/notes.php");
     exit;
 }
 
@@ -65,7 +65,7 @@ if ($action === 'delete') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_POST['csrf_token']) || !validate_csrf_token($_POST['csrf_token'])) {
         set_flash_message('danger', 'CSRF verification mismatch.');
-        header("Location: notes.php");
+        header("Location: " . BASE_URL . "/lecturer/notes.php");
         exit;
     }
     
@@ -117,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         
                         log_activity($pdo, $lecturerId, 'Update Note', "Updated note details for '{$title}'");
                         set_flash_message('success', "Note '{$title}' updated successfully.");
-                        header("Location: notes.php");
+                        header("Location: " . BASE_URL . "/lecturer/notes.php");
                         exit;
                     }
                 } catch (PDOException $e) {
@@ -141,7 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         
                         log_activity($pdo, $lecturerId, 'Upload Note', "Uploaded note '{$title}' for course ID {$courseId}");
                         set_flash_message('success', "Note '{$title}' uploaded and published successfully.");
-                        header("Location: notes.php");
+                        header("Location: " . BASE_URL . "/lecturer/notes.php");
                         exit;
                     } catch (PDOException $e) {
                         // Delete uploaded file if insert query fails to avoid orphaned files
@@ -168,7 +168,7 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- Breadcrumbs -->
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="dashboard.php" class="text-decoration-none">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/lecturer/dashboard.php" class="text-decoration-none">Dashboard</a></li>
             <li class="breadcrumb-item active" aria-current="page">Notes</li>
         </ol>
     </nav>
@@ -184,7 +184,7 @@ require_once __DIR__ . '/../includes/header.php';
             $editNote = $stmt->fetch();
             if (!$editNote) {
                 set_flash_message('danger', 'Note record not found or access restricted.');
-                header("Location: notes.php");
+                header("Location: " . BASE_URL . "/lecturer/notes.php");
                 exit;
             }
         }
@@ -198,7 +198,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </h4>
                     <p class="text-secondary small mb-4">Upload PDF slides, notes or guides. Students will only be able to view notes of courses they are enrolled in.</p>
                     
-                    <form action="notes.php?action=<?= $action ?>" method="POST" enctype="multipart/form-data">
+                    <form action="<?= BASE_URL ?>/lecturer/notes.php?action=<?= $action ?>" method="POST" enctype="multipart/form-data">
                         <?= csrf_field() ?>
                         <input type="hidden" name="note_id" value="<?= $editNote ? (int)$editNote['id'] : 0 ?>">
                         
@@ -234,7 +234,7 @@ require_once __DIR__ . '/../includes/header.php';
                         
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary-custom px-4"><i class="bi bi-cloud-arrow-up-fill me-1"></i>Publish Note</button>
-                            <a href="notes.php" class="btn btn-outline-secondary rounded-3 px-4">Cancel</a>
+                            <a href="<?= BASE_URL ?>/lecturer/notes.php" class="btn btn-outline-secondary rounded-3 px-4">Cancel</a>
                         </div>
                     </form>
                 </div>
@@ -300,7 +300,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <p class="text-secondary small mb-0">Publish and manage lesson PDF materials for students.</p>
                 </div>
                 <div class="col-12 col-md-5">
-                    <form action="notes.php" method="GET" class="d-flex gap-2">
+                    <form action="<?= BASE_URL ?>/lecturer/notes.php" method="GET" class="d-flex gap-2">
                         <input type="text" name="search" id="live-search-input" class="form-control form-control-custom" placeholder="Search by title or topic..." value="<?= e($search) ?>">
                         <select name="course_filter" class="form-select form-select-custom w-auto" onchange="this.form.submit()">
                             <option value="">All Courses</option>
@@ -311,12 +311,12 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php endforeach; ?>
                         </select>
                         <?php if ($search !== '' || $courseFilter > 0): ?>
-                            <a href="notes.php" class="btn btn-outline-secondary rounded-3"><i class="bi bi-x-lg"></i></a>
+                            <a href="<?= BASE_URL ?>/lecturer/notes.php" class="btn btn-outline-secondary rounded-3"><i class="bi bi-x-lg"></i></a>
                         <?php endif; ?>
                     </form>
                 </div>
                 <div class="col-12 col-md-3 text-md-end">
-                    <a href="notes.php?action=create" class="btn btn-primary-custom w-100 w-md-auto">
+                    <a href="<?= BASE_URL ?>/lecturer/notes.php?action=create" class="btn btn-primary-custom w-100 w-md-auto">
                         <i class="bi bi-cloud-upload-fill me-2"></i>Upload File
                     </a>
                 </div>
@@ -361,13 +361,13 @@ require_once __DIR__ . '/../includes/header.php';
                                     </td>
                                     <td class="text-end">
                                         <div class="d-flex justify-content-end gap-1">
-                                            <a href="../download.php?file=<?= urlencode($note['filename']) ?>" class="btn btn-sm btn-outline-success rounded-3" title="Download & Verify PDF">
+                                            <a href="<?= BASE_URL ?>/download.php?file=<?= urlencode($note['filename']) ?>" class="btn btn-sm btn-outline-success rounded-3" title="Download & Verify PDF">
                                                 <i class="bi bi-download"></i>
                                             </a>
-                                            <a href="notes.php?action=edit&id=<?= (int)$note['id'] ?>" class="btn btn-sm btn-outline-primary rounded-3" title="Edit Note Details">
+                                            <a href="<?= BASE_URL ?>/lecturer/notes.php?action=edit&id=<?= (int)$note['id'] ?>" class="btn btn-sm btn-outline-primary rounded-3" title="Edit Note Details">
                                                 <i class="bi bi-pencil-square"></i>
                                             </a>
-                                            <a href="notes.php?action=delete&id=<?= (int)$note['id'] ?>&csrf_token=<?= generate_csrf_token() ?>" 
+                                            <a href="<?= BASE_URL ?>/lecturer/notes.php?action=delete&id=<?= (int)$note['id'] ?>&csrf_token=<?= generate_csrf_token() ?>" 
                                                class="btn btn-sm btn-outline-danger rounded-3" 
                                                onclick="return confirmDelete('Are you sure you want to delete notes item: <?= e($note['title']) ?>? This deletes the PDF file from the server permanently.');"
                                                title="Delete Note">
@@ -395,15 +395,15 @@ require_once __DIR__ . '/../includes/header.php';
                     <nav aria-label="Notes pagination">
                         <ul class="pagination pagination-sm justify-content-end mb-0">
                             <li class="page-item <?= $page <= 1 ? 'disabled' : '' ?>">
-                                <a class="page-link" href="notes.php?page=<?= $page - 1 ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><i class="bi bi-chevron-left"></i></a>
+                                <a class="page-link" href="<?= BASE_URL ?>/lecturer/notes.php?page=<?= $page - 1 ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><i class="bi bi-chevron-left"></i></a>
                             </li>
                             <?php for ($i = 1; $i <= $totalPages; $i++): ?>
                                 <li class="page-item <?= $page === $i ? 'active' : '' ?>">
-                                    <a class="page-link" href="notes.php?page=<?= $i ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><?= $i ?></a>
+                                    <a class="page-link" href="<?= BASE_URL ?>/lecturer/notes.php?page=<?= $i ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><?= $i ?></a>
                                 </li>
                             <?php endfor; ?>
                             <li class="page-item <?= $page >= $totalPages ? 'disabled' : '' ?>">
-                                <a class="page-link" href="notes.php?page=<?= $page + 1 ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><i class="bi bi-chevron-right"></i></a>
+                                <a class="page-link" href="<?= BASE_URL ?>/lecturer/notes.php?page=<?= $page + 1 ?>&search=<?= urlencode($search) ?>&course_filter=<?= $courseFilter ?>"><i class="bi bi-chevron-right"></i></a>
                             </li>
                         </ul>
                     </nav>

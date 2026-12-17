@@ -2,12 +2,18 @@
 // auth/register.php
 
 $pageTitle = "Student Registration — EduNotes Portal";
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/helpers.php';
+
+check_session_timeout();
 
 // Redirect if already logged in
 if (isset($_SESSION['user_id'], $_SESSION['user_role'])) {
-    header("Location: " . BASE_URL . "/" . $_SESSION['user_role'] . "/dashboard.php");
-    exit;
+    switch ($_SESSION['user_role']) {
+        case 'admin':    header("Location: " . BASE_URL . "/admin/dashboard.php");    exit;
+        case 'lecturer': header("Location: " . BASE_URL . "/lecturer/dashboard.php"); exit;
+        case 'student':  header("Location: " . BASE_URL . "/student/dashboard.php");  exit;
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -57,6 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
+require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="auth-page">
@@ -135,7 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
 
             <!-- Registration Form -->
-            <form action="register.php" method="POST" id="registration-form" novalidate>
+            <form action="<?= BASE_URL ?>/auth/register.php" method="POST" id="registration-form" novalidate>
                 <?= csrf_field() ?>
 
                 <div class="form-group">
@@ -207,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <!-- Login Link -->
             <div class="auth-footer-link">
-                Already have an account? <a href="login.php">Sign in</a>
+                Already have an account? <a href="<?= BASE_URL ?>/auth/login.php">Sign in</a>
             </div>
         </div>
     </div>
