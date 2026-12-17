@@ -1,0 +1,905 @@
+/* ============================================================
+   EduNotes Portal — My Profile Page Stylesheet
+   Inspired by clean, high-craft account settings architecture
+   Full Light & Dark Mode support via [data-theme="dark"]
+   ============================================================ */
+
+:root {
+    --pf-canvas:          #f5f7f8;
+    --pf-card-bg:         #ffffff;
+    --pf-card-border:     #e5e7eb;
+    --pf-card-shadow:     0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+    --pf-divider:         #f1f5f9;
+
+    --pf-text-primary:    #111827;
+    --pf-text-secondary:  #4b5563;
+    --pf-text-muted:      #8b95a5;
+
+    --pf-forest:          #134e3a;
+    --pf-forest-hover:    #0e3c2c;
+    --pf-forest-soft:     rgba(19, 78, 58, 0.09);
+
+    --pf-orange:          #f27420;
+    --pf-orange-hover:    #d96316;
+    --pf-orange-ring:     rgba(242, 116, 32, 0.22);
+
+    --pf-input-bg:        #ffffff;
+    --pf-input-readonly:  #f8fafc;
+    --pf-input-border:    #d1d5db;
+    --pf-input-focus:     #134e3a;
+    --pf-input-focus-ring:rgba(19, 78, 58, 0.14);
+
+    --pf-btn-outline-bg:  #ffffff;
+    --pf-btn-outline-txt: #374151;
+    --pf-btn-outline-bdr: #d1d5db;
+    --pf-btn-outline-hvr: #f9fafb;
+
+    --pf-danger:          #dc2626;
+    --pf-danger-bg:       #fef2f2;
+    --pf-danger-border:   #fecaca;
+
+    --pf-success:         #059669;
+    --pf-warning:         #d97706;
+
+    --pf-pill-bg:         #f3f4f6;
+    --pf-pill-text:       #4b5563;
+}
+
+[data-theme="dark"] {
+    --pf-canvas:          #0b1018;
+    --pf-card-bg:         #111827;
+    --pf-card-border:     rgba(255, 255, 255, 0.09);
+    --pf-card-shadow:     0 4px 20px rgba(0, 0, 0, 0.28);
+    --pf-divider:         rgba(255, 255, 255, 0.07);
+
+    --pf-text-primary:    #f9fafb;
+    --pf-text-secondary:  #cbd5e1;
+    --pf-text-muted:      #8b949e;
+
+    --pf-forest:          #114735;
+    --pf-forest-hover:    #165a44;
+    --pf-forest-soft:     rgba(16, 185, 129, 0.14);
+
+    --pf-orange:          #f27420;
+    --pf-orange-hover:    #e06718;
+    --pf-orange-ring:     rgba(242, 116, 32, 0.28);
+
+    --pf-input-bg:        #0d1420;
+    --pf-input-readonly:  #0a1019;
+    --pf-input-border:    rgba(255, 255, 255, 0.14);
+    --pf-input-focus:     #34d399;
+    --pf-input-focus-ring:rgba(52, 211, 153, 0.18);
+
+    --pf-btn-outline-bg:  rgba(255, 255, 255, 0.03);
+    --pf-btn-outline-txt: #e5e7eb;
+    --pf-btn-outline-bdr: rgba(255, 255, 255, 0.15);
+    --pf-btn-outline-hvr: rgba(255, 255, 255, 0.08);
+
+    --pf-danger:          #f87171;
+    --pf-danger-bg:       rgba(239, 68, 68, 0.12);
+    --pf-danger-border:   rgba(248, 113, 113, 0.28);
+
+    --pf-pill-bg:         rgba(255, 255, 255, 0.06);
+    --pf-pill-text:       #cbd5e1;
+}
+
+/* Canvas wrapper */
+.profile-page {
+    background-color: var(--pf-canvas);
+    border-radius: 18px;
+    padding: 20px 22px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    max-width: 1180px;
+    margin: 0 auto;
+    transition: background-color 0.25s ease;
+}
+
+/* ===================== Top Forest-Green Accent Bar ===================== */
+.pf-topbar {
+    background-color: var(--pf-forest);
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.pf-topbar-search {
+    position: relative;
+    flex: 1 1 240px;
+    max-width: 340px;
+}
+
+.pf-topbar-search input {
+    width: 100%;
+    background: #ffffff;
+    color: #111827;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 8px 38px 8px 16px;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    outline: none;
+    transition: all 0.2s ease-in-out;
+}
+
+[data-theme="dark"] .pf-topbar-search input {
+    background: rgba(255, 255, 255, 0.12);
+    color: #f9fafb;
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+.pf-topbar-search input::placeholder {
+    color: #9ca3af;
+}
+
+[data-theme="dark"] .pf-topbar-search input::placeholder {
+    color: rgba(255, 255, 255, 0.62);
+}
+
+.pf-topbar-search input:focus {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);
+}
+
+.pf-topbar-search .pf-search-icon {
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #6b7280;
+    font-size: 0.9rem;
+    pointer-events: none;
+}
+
+[data-theme="dark"] .pf-topbar-search .pf-search-icon {
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.pf-topbar-date {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.88);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.pf-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.pf-workspace-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    letter-spacing: 0.01em;
+}
+
+.pf-workspace-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: #34d399;
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
+}
+
+.pf-topbar-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: #ffffff;
+    color: var(--pf-forest);
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    text-decoration: none;
+    transition: all 0.2s ease-in-out;
+}
+
+[data-theme="dark"] .pf-topbar-icon-btn {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.pf-topbar-icon-btn:hover {
+    transform: translateY(-1px);
+    background: #f0fdf4;
+    color: var(--pf-forest);
+}
+
+[data-theme="dark"] .pf-topbar-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+/* ===================== Page Heading ===================== */
+.pf-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 0 2px;
+}
+
+.pf-page-title {
+    font-family: 'Inter', 'Outfit', sans-serif;
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--pf-text-primary);
+    margin: 0;
+}
+
+.pf-page-meta {
+    font-size: 0.8125rem;
+    color: var(--pf-text-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ===================== Shared Card Surface ===================== */
+.pf-card {
+    background-color: var(--pf-card-bg);
+    border: 1px solid var(--pf-card-border);
+    border-radius: 16px;
+    padding: 26px 28px;
+    box-shadow: var(--pf-card-shadow);
+    transition: border-color 0.2s ease-in-out, background-color 0.25s ease;
+}
+
+.pf-card.pf-card-highlight {
+    border-color: var(--pf-forest);
+    box-shadow: 0 0 0 3px var(--pf-forest-soft);
+}
+
+.pf-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid var(--pf-divider);
+}
+
+.pf-card-title {
+    font-family: 'Inter', 'Outfit', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--pf-text-primary);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.pf-card-title i {
+    color: var(--pf-forest);
+    font-size: 1.05rem;
+}
+
+[data-theme="dark"] .pf-card-title i {
+    color: #34d399;
+}
+
+/* ===================== Card 1: Profile Summary ===================== */
+.pf-summary-card {
+    padding: 24px 28px;
+}
+
+.pf-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.pf-summary-identity {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.pf-avatar-wrap {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    flex-shrink: 0;
+}
+
+.pf-avatar-img,
+.pf-avatar-initials {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--pf-card-border);
+    background: linear-gradient(135deg, #134e3a 0%, #1f7a5c 100%);
+    color: #ffffff;
+    font-family: 'Outfit', 'Inter', sans-serif;
+    font-size: 1.85rem;
+    font-weight: 700;
+    user-select: none;
+}
+
+.pf-avatar-cam-btn {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background-color: var(--pf-forest);
+    color: #ffffff;
+    border: 2.5px solid var(--pf-card-bg);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+.pf-avatar-cam-btn:hover {
+    background-color: var(--pf-forest-hover);
+    transform: scale(1.06);
+}
+
+.pf-avatar-cam-btn:focus-visible {
+    outline: 2px solid var(--pf-orange);
+    outline-offset: 2px;
+}
+
+.pf-identity-text h2 {
+    font-family: 'Inter', 'Outfit', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--pf-text-primary);
+    margin: 0 0 3px;
+}
+
+.pf-identity-role {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--pf-text-secondary);
+    margin: 0 0 2px;
+}
+
+.pf-identity-location {
+    font-size: 0.825rem;
+    color: var(--pf-text-muted);
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+/* Avatar upload controls bar */
+.pf-avatar-upload-bar {
+    display: none;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--pf-divider);
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.pf-avatar-upload-bar.is-visible {
+    display: flex;
+}
+
+.pf-avatar-file-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.825rem;
+    color: var(--pf-text-secondary);
+}
+
+.pf-avatar-file-meta i {
+    color: var(--pf-forest);
+    font-size: 1rem;
+}
+
+[data-theme="dark"] .pf-avatar-file-meta i {
+    color: #34d399;
+}
+
+/* ===================== Buttons ===================== */
+.pf-btn-orange {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    background-color: var(--pf-orange);
+    color: #ffffff;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 7px 16px;
+    font-size: 0.825rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+}
+
+.pf-btn-orange:hover {
+    background-color: var(--pf-orange-hover);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.pf-btn-orange:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--pf-orange-ring);
+}
+
+.pf-btn-forest {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    background-color: var(--pf-forest);
+    color: #ffffff;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-size: 0.825rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+}
+
+.pf-btn-forest:hover {
+    background-color: var(--pf-forest-hover);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.pf-btn-forest:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--pf-input-focus-ring);
+}
+
+.pf-btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    background-color: var(--pf-btn-outline-bg);
+    color: var(--pf-btn-outline-txt);
+    border: 1px solid var(--pf-btn-outline-bdr);
+    border-radius: 8px;
+    padding: 7px 16px;
+    font-size: 0.825rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+}
+
+.pf-btn-outline:hover {
+    background-color: var(--pf-btn-outline-hvr);
+    border-color: var(--pf-text-muted);
+    color: var(--pf-text-primary);
+}
+
+.pf-btn-outline:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--pf-input-focus-ring);
+}
+
+/* ===================== Info Grid (View Mode) ===================== */
+.pf-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px 28px;
+}
+
+.pf-info-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.pf-info-item.pf-span-2 {
+    grid-column: span 2;
+}
+
+.pf-info-item.pf-span-3 {
+    grid-column: span 3;
+}
+
+.pf-info-label {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--pf-text-muted);
+    letter-spacing: 0.01em;
+}
+
+.pf-info-value {
+    font-size: 0.925rem;
+    font-weight: 600;
+    color: var(--pf-text-primary);
+    word-break: break-word;
+    line-height: 1.45;
+}
+
+.pf-info-value.is-empty {
+    color: var(--pf-text-muted);
+    font-weight: 400;
+    font-style: italic;
+}
+
+/* ===================== Inline Edit Form ===================== */
+.pf-edit-form {
+    display: none;
+}
+
+.pf-card.is-editing .pf-view-panel {
+    display: none;
+}
+
+.pf-card.is-editing .pf-edit-form {
+    display: block;
+    animation: pfFadeIn 0.2s ease-out;
+}
+
+@keyframes pfFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.pf-form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 22px;
+}
+
+.pf-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.pf-form-group.pf-span-2 {
+    grid-column: span 2;
+}
+
+.pf-form-group.pf-span-3 {
+    grid-column: span 3;
+}
+
+.pf-form-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--pf-text-secondary);
+}
+
+.pf-form-label .pf-req {
+    color: var(--pf-orange);
+    margin-left: 2px;
+}
+
+.pf-input,
+.pf-textarea {
+    width: 100%;
+    background-color: var(--pf-input-bg);
+    color: var(--pf-text-primary);
+    border: 1px solid var(--pf-input-border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.pf-textarea {
+    resize: vertical;
+    min-height: 84px;
+}
+
+.pf-input:focus,
+.pf-textarea:focus {
+    border-color: var(--pf-input-focus);
+    box-shadow: 0 0 0 3px var(--pf-input-focus-ring);
+}
+
+.pf-input[readonly],
+.pf-input:disabled {
+    background-color: var(--pf-input-readonly);
+    color: var(--pf-text-muted);
+    cursor: not-allowed;
+}
+
+.pf-input.is-invalid,
+.pf-textarea.is-invalid {
+    border-color: var(--pf-danger);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.pf-field-error {
+    font-size: 0.76rem;
+    color: var(--pf-danger);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 2px;
+}
+
+.pf-field-hint {
+    font-size: 0.74rem;
+    color: var(--pf-text-muted);
+}
+
+.pf-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--pf-divider);
+}
+
+/* ===================== Bottom Two-Column Section ===================== */
+.pf-bottom-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    align-items: stretch;
+}
+
+/* Password inputs with visibility toggle */
+.pf-password-wrap {
+    position: relative;
+}
+
+.pf-password-wrap .pf-input {
+    padding-right: 40px;
+}
+
+.pf-pw-toggle {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    border: none;
+    background: transparent;
+    color: var(--pf-text-muted);
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.pf-pw-toggle:hover {
+    color: var(--pf-text-primary);
+    background-color: var(--pf-pill-bg);
+}
+
+.pf-pw-strength {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.pf-pw-bar-track {
+    height: 5px;
+    border-radius: 999px;
+    background-color: var(--pf-divider);
+    overflow: hidden;
+}
+
+.pf-pw-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.pf-pw-strength-label {
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--pf-text-muted);
+}
+
+/* ===================== Activity Feed ===================== */
+.pf-activity-count {
+    font-size: 0.75rem;
+    font-weight: 600;
+    background-color: var(--pf-pill-bg);
+    color: var(--pf-pill-text);
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.pf-activity-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 390px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.pf-activity-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--pf-divider);
+}
+
+.pf-activity-item:first-child {
+    padding-top: 2px;
+}
+
+.pf-activity-item:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+}
+
+.pf-activity-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    min-width: 0;
+}
+
+.pf-activity-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--pf-forest);
+    margin-top: 6px;
+    flex-shrink: 0;
+}
+
+[data-theme="dark"] .pf-activity-dot {
+    background-color: #34d399;
+}
+
+.pf-activity-action {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--pf-text-primary);
+    line-height: 1.35;
+}
+
+.pf-activity-details {
+    font-size: 0.79rem;
+    color: var(--pf-text-secondary);
+    margin-top: 2px;
+    word-break: break-word;
+}
+
+.pf-activity-meta {
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.pf-activity-time {
+    font-size: 0.75rem;
+    color: var(--pf-text-muted);
+    display: block;
+    white-space: nowrap;
+}
+
+.pf-activity-ip {
+    display: inline-block;
+    margin-top: 3px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.7rem;
+    color: var(--pf-pill-text);
+    background-color: var(--pf-pill-bg);
+    padding: 2px 7px;
+    border-radius: 6px;
+}
+
+.pf-empty-state {
+    text-align: center;
+    padding: 40px 16px;
+    color: var(--pf-text-muted);
+}
+
+.pf-empty-state i {
+    font-size: 2rem;
+    display: block;
+    margin-bottom: 8px;
+    opacity: 0.65;
+}
+
+/* Inline alert banner inside card */
+.pf-inline-alert {
+    background-color: var(--pf-danger-bg);
+    border: 1px solid var(--pf-danger-border);
+    color: var(--pf-danger);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.825rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+/* ===================== Responsive ===================== */
+@media (max-width: 991.98px) {
+    .pf-info-grid,
+    .pf-form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pf-info-item.pf-span-3,
+    .pf-form-group.pf-span-3 {
+        grid-column: span 2;
+    }
+
+    .pf-bottom-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 639.98px) {
+    .profile-page {
+        padding: 14px;
+        gap: 16px;
+    }
+
+    .pf-card {
+        padding: 20px 18px;
+    }
+
+    .pf-info-grid,
+    .pf-form-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .pf-info-item.pf-span-2,
+    .pf-info-item.pf-span-3,
+    .pf-form-group.pf-span-2,
+    .pf-form-group.pf-span-3 {
+        grid-column: span 1;
+    }
+
+    .pf-topbar {
+        padding: 12px 14px;
+    }
+
+    .pf-topbar-date {
+        display: none;
+    }
+}

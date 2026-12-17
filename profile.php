@@ -1,5 +1,5 @@
 <?php
-// C:\Users\LENOVO\.gemini\antigravity-ide\scratch\lecture_notes_portal\profile.php
+// profile.php — Account Profile & Settings (Admin, Lecturer, Student)
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/helpers.php';
@@ -8,124 +8,472 @@ require_once __DIR__ . '/config/helpers.php';
 require_role(['admin', 'lecturer', 'student']);
 
 $pageTitle = "My Profile - EduNotes Portal";
-$userId = (int) $_SESSION['user_id'];
-$error = '';
-$success = '';
+$extraCss  = ['assets/css/profile.css'];
+$userId    = (int) $_SESSION['user_id'];
 
-// Handle POST submissions (profile update / password change / profile pic upload)
+$fieldErrors = [
+    'personal' => [],
+    'address'  => [],
+    'avatar'   => [],
+    'password' => [],
+];
+$formValues = [
+    'personal' => [],
+    'address'  => [],
+];
+$activeEditSection = '';
+
+/**
+ * Validate personal information inputs.
+ * Returns array of field => error message.
+ */
+function validate_personal_info_input(array $input, PDO $pdo, int $userId): array
+{
+    $errors = [];
+
+    $firstName = trim((string) ($input['first_name'] ?? ''));
+    $lastName  = trim((string) ($input['last_name'] ?? ''));
+    $email     = trim((string) ($input['email'] ?? ''));
+    $phone     = trim((string) ($input['phone'] ?? ''));
+    $dob       = trim((string) ($input['date_of_birth'] ?? ''));
+
+    // First Name
+    if ($firstName === '') {
+        $errors['first_name'] = 'First name is required.';
+    } elseif (mb_strlen($firstName) > 60) {
+        $errors['first_name'] = 'First name must be 60 characters or fewer.';
+    } elseif (!preg_match("/^[\p{L}\p{M}\s'.-]+$/u", $firstName)) {
+        $errors['first_name'] = 'First name contains invalid characters.';
+    }
+
+    // Last Name
+    if ($lastName === '') {
+        $errors['last_name'] = 'Last name is required.';
+    } elseif (mb_strlen($lastName) > 60) {
+        $errors['last_name'] = 'Last name must be 60 characters or fewer.';
+    } elseif (!preg_match("/^[\p{L}\p{M}\s'.-]+$/u", $lastName)) {
+        $errors['last_name'] = 'Last name contains invalid characters.';
+    }
+
+    // Email Address
+    if ($email === '') {
+        $errors['email'] = 'Email address is required.';
+    } elseif (mb_strlen($email) > 150) {
+        $errors['email'] = 'Email address must be 150 characters or fewer.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $errors['email'] = 'Please enter a valid email address.';
+    } else {
+        $dupStmt = $pdo->prepare("SELECT id FROM users WHERE email = :email AND id != :uid LIMIT 1");
+        $dupStmt->execute([':email' => $email, ':uid' => $userId]);
+        if ($dupStmt->fetchColumn()) {
+            $errors['email'] = 'This email address is already registered to another account.';
+        }
+    }
+
+    // Phone Number (optional)
+    if ($phone !== '') {
+        $digitsOnly = preg_replace('/\D+/', '', $phone);
+        if (mb_strlen($phone) > 30 || !preg_match('/^\+?[\d\s().-]{7,25}$/', $phone) || strlen($digitsOnly) < 7 || strlen($digitsOnly) > 15) {
+            $errors['phone'] = 'Enter a valid phone number (7–15 digits, e.g. +1 555 234 5678).';
+        }
+    }
+
+    // Date of Birth (optional)
+    if ($dob !== '') {
+        $dt = DateTime::createFromFormat('Y-m-d', $dob);
+        $validFormat = $dt && $dt->format('Y-m-d') === $dob;
+        if (!$validFormat) {
+            $errors['date_of_birth'] = 'Date of birth must be a valid date (YYYY-MM-DD).';
+        } else {
+            $today = new DateTime('today');
+            $minDate = new DateTime('1900-01-01');
+            if ($dt > $today) {
+                $errors['date_of_birth'] = 'Date of birth cannot be in the future.';
+            } elseif ($dt < $minDate) {
+                $errors['date_of_birth'] = 'Date of birth must be on or after 1900-01-01.';
+            }
+        }
+    }
+
+    return $errors;
+}
+
+/**
+ * Validate address & department inputs.
+ * Returns array of field => error message.
+ */
+function validate_address_input(array $input): array
+{
+    $errors = [];
+
+    $country    = trim((string) ($input['country'] ?? ''));
+    $city       = trim((string) ($input['city'] ?? ''));
+    $postalCode = trim((string) ($input['postal_code'] ?? ''));
+    $department = trim((string) ($input['department'] ?? ''));
+    $bio        = trim((string) ($input['bio'] ?? ''));
+
+    if ($country !== '') {
+        if (mb_strlen($country) > 100) {
+            $errors['country'] = 'Country must be 100 characters or fewer.';
+        } elseif (!preg_match("/^[\p{L}\p{M}\s'.\-(),&]+$/u", $country)) {
+            $errors['country'] = 'Country contains invalid characters.';
+        }
+    }
+
+    if ($city !== '') {
+        if (mb_strlen($city) > 100) {
+            $errors['city'] = 'City must be 100 characters or fewer.';
+        } elseif (!preg_match("/^[\p{L}\p{M}\s'.\-(),]+$/u", $city)) {
+            $errors['city'] = 'City contains invalid characters.';
+        }
+    }
+
+    if ($postalCode !== '') {
+        if (mb_strlen($postalCode) > 30 || !preg_match('/^[A-Za-z0-9\s\-]{2,30}$/', $postalCode)) {
+            $errors['postal_code'] = 'Postal code must be 2–30 letters, numbers, spaces, or hyphens.';
+        }
+    }
+
+    if ($department !== '' && mb_strlen($department) > 120) {
+        $errors['department'] = 'Department must be 120 characters or fewer.';
+    }
+
+    if ($bio !== '' && mb_strlen($bio) > 500) {
+        $errors['bio'] = 'Bio must be 500 characters or fewer.';
+    }
+
+    return $errors;
+}
+
+// Handle POST submissions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_POST['csrf_token']) || !validate_csrf_token($_POST['csrf_token'])) {
         set_flash_message('danger', 'CSRF verification failed. Action rejected.');
         header("Location: " . BASE_URL . "/profile.php");
         exit;
     }
-    
+
     $actionType = $_POST['action_type'] ?? '';
-    
-    // 1. Handle Details and Picture Upload
-    if ($actionType === 'update_profile') {
-        $name = trim($_POST['name'] ?? '');
-        
-        if (empty($name)) {
-            $error = "Name cannot be empty.";
-        } else {
+
+    // 1. Update Personal Information
+    if ($actionType === 'update_personal_info') {
+        $submitted = [
+            'first_name'    => trim((string) ($_POST['first_name'] ?? '')),
+            'last_name'     => trim((string) ($_POST['last_name'] ?? '')),
+            'email'         => trim((string) ($_POST['email'] ?? '')),
+            'phone'         => trim((string) ($_POST['phone'] ?? '')),
+            'date_of_birth' => trim((string) ($_POST['date_of_birth'] ?? '')),
+        ];
+
+        $errors = validate_personal_info_input($submitted, $pdo, $userId);
+
+        if (empty($errors)) {
             try {
-                $profilePicName = null;
-                
-                // Process image file if uploaded
-                if (isset($_FILES['profile_pic']) && $_FILES['profile_pic']['error'] !== UPLOAD_ERR_NO_FILE) {
-                    $uploadResult = handle_profile_pic_upload($_FILES['profile_pic'], $error);
-                    if ($uploadResult) {
-                        $profilePicName = $uploadResult;
-                        
-                        // Delete old profile picture if exists
-                        $oldPicStmt = $pdo->prepare("SELECT profile_picture FROM users WHERE id = ?");
-                        $oldPicStmt->execute([$userId]);
-                        $oldPic = $oldPicStmt->fetchColumn();
-                        if ($oldPic) {
-                            $oldPath = __DIR__ . '/uploads/profiles/' . $oldPic;
-                            if (file_exists($oldPath) && !is_dir($oldPath)) {
-                                @unlink($oldPath);
-                            }
+                $fullName = trim($submitted['first_name'] . ' ' . $submitted['last_name']);
+                $stmt = $pdo->prepare("
+                    UPDATE users
+                    SET first_name = :first_name,
+                        last_name = :last_name,
+                        name = :full_name,
+                        email = :email,
+                        phone = :phone,
+                        date_of_birth = :dob
+                    WHERE id = :uid
+                ");
+                $stmt->execute([
+                    ':first_name' => $submitted['first_name'],
+                    ':last_name'  => $submitted['last_name'],
+                    ':full_name'  => $fullName,
+                    ':email'      => $submitted['email'],
+                    ':phone'      => $submitted['phone'] !== '' ? $submitted['phone'] : null,
+                    ':dob'        => $submitted['date_of_birth'] !== '' ? $submitted['date_of_birth'] : null,
+                    ':uid'        => $userId,
+                ]);
+
+                $_SESSION['user_name']  = $fullName;
+                $_SESSION['user_email'] = $submitted['email'];
+
+                log_activity($pdo, $userId, 'Update Profile', 'Updated personal information.');
+                set_flash_message('success', 'Personal information updated successfully.');
+                header("Location: " . BASE_URL . "/profile.php");
+                exit;
+            } catch (PDOException $e) {
+                $fieldErrors['personal']['_form'] = 'Database error while saving personal information.';
+                $formValues['personal'] = $submitted;
+                $activeEditSection = 'personal';
+            }
+        } else {
+            $fieldErrors['personal'] = $errors;
+            $formValues['personal']  = $submitted;
+            $activeEditSection       = 'personal';
+            set_flash_message('danger', 'Please correct the highlighted errors in Personal Information.');
+        }
+    }
+
+    // 2. Update Address & Department
+    elseif ($actionType === 'update_address') {
+        $submitted = [
+            'country'     => trim((string) ($_POST['country'] ?? '')),
+            'city'        => trim((string) ($_POST['city'] ?? '')),
+            'postal_code' => trim((string) ($_POST['postal_code'] ?? '')),
+            'department'  => trim((string) ($_POST['department'] ?? '')),
+            'bio'         => trim((string) ($_POST['bio'] ?? '')),
+        ];
+
+        $errors = validate_address_input($submitted);
+
+        if (empty($errors)) {
+            try {
+                $stmt = $pdo->prepare("
+                    UPDATE users
+                    SET country = :country,
+                        city = :city,
+                        postal_code = :postal_code,
+                        department = :department,
+                        bio = :bio
+                    WHERE id = :uid
+                ");
+                $stmt->execute([
+                    ':country'     => $submitted['country'] !== '' ? $submitted['country'] : null,
+                    ':city'        => $submitted['city'] !== '' ? $submitted['city'] : null,
+                    ':postal_code' => $submitted['postal_code'] !== '' ? $submitted['postal_code'] : null,
+                    ':department'  => $submitted['department'] !== '' ? $submitted['department'] : null,
+                    ':bio'         => $submitted['bio'] !== '' ? $submitted['bio'] : null,
+                    ':uid'         => $userId,
+                ]);
+
+                log_activity($pdo, $userId, 'Update Address', 'Updated address and department details.');
+                set_flash_message('success', 'Address & department details updated successfully.');
+                header("Location: " . BASE_URL . "/profile.php");
+                exit;
+            } catch (PDOException $e) {
+                $fieldErrors['address']['_form'] = 'Database error while saving address details.';
+                $formValues['address'] = $submitted;
+                $activeEditSection = 'address';
+            }
+        } else {
+            $fieldErrors['address'] = $errors;
+            $formValues['address']  = $submitted;
+            $activeEditSection      = 'address';
+            set_flash_message('danger', 'Please correct the highlighted errors in Address & Department.');
+        }
+    }
+
+    // 3. Update Profile Photo
+    elseif ($actionType === 'update_avatar') {
+        $uploadError = '';
+        if (!isset($_FILES['profile_pic']) || $_FILES['profile_pic']['error'] === UPLOAD_ERR_NO_FILE) {
+            $uploadError = 'Please select an image file to upload.';
+        } else {
+            $newFileName = handle_profile_pic_upload($_FILES['profile_pic'], $uploadError);
+            if ($newFileName) {
+                try {
+                    // Remove old profile picture if present
+                    $oldStmt = $pdo->prepare("SELECT profile_picture FROM users WHERE id = :uid");
+                    $oldStmt->execute([':uid' => $userId]);
+                    $oldPic = $oldStmt->fetchColumn();
+
+                    $updStmt = $pdo->prepare("UPDATE users SET profile_picture = :pic WHERE id = :uid");
+                    $updStmt->execute([':pic' => $newFileName, ':uid' => $userId]);
+
+                    if ($oldPic) {
+                        $oldPath = __DIR__ . '/uploads/profiles/' . $oldPic;
+                        if (is_file($oldPath)) {
+                            @unlink($oldPath);
                         }
                     }
+
+                    log_activity($pdo, $userId, 'Update Profile Photo', 'Updated account profile photo.');
+                    set_flash_message('success', 'Profile photo updated successfully.');
+                    header("Location: " . BASE_URL . "/profile.php");
+                    exit;
+                } catch (PDOException $e) {
+                    $uploadError = 'Database error while saving profile photo.';
                 }
-                
-                if (empty($error)) {
-                    if ($profilePicName) {
-                        $stmt = $pdo->prepare("UPDATE users SET name = ?, profile_picture = ? WHERE id = ?");
-                        $stmt->execute([$name, $profilePicName, $userId]);
+            }
+        }
+
+        if ($uploadError !== '') {
+            $fieldErrors['avatar']['profile_pic'] = $uploadError;
+            set_flash_message('danger', $uploadError);
+        }
+    }
+
+    // 4. Change Password
+    elseif ($actionType === 'change_password') {
+        $currentPassword = (string) ($_POST['current_password'] ?? '');
+        $newPassword     = (string) ($_POST['new_password'] ?? '');
+        $confirmPassword = (string) ($_POST['confirm_password'] ?? '');
+
+        if ($currentPassword === '') {
+            $fieldErrors['password']['current_password'] = 'Current password is required.';
+        }
+        if ($newPassword === '') {
+            $fieldErrors['password']['new_password'] = 'New password is required.';
+        } elseif (strlen($newPassword) < 8) {
+            $fieldErrors['password']['new_password'] = 'New password must be at least 8 characters long.';
+        }
+        if ($confirmPassword === '') {
+            $fieldErrors['password']['confirm_password'] = 'Please confirm your new password.';
+        } elseif ($newPassword !== $confirmPassword) {
+            $fieldErrors['password']['confirm_password'] = 'New passwords do not match.';
+        }
+
+        if (empty($fieldErrors['password'])) {
+            $checkStmt = $pdo->prepare("SELECT password FROM users WHERE id = :uid");
+            $checkStmt->execute([':uid' => $userId]);
+            $hash = $checkStmt->fetchColumn();
+
+            if (!$hash || !password_verify($currentPassword, $hash)) {
+                $fieldErrors['password']['current_password'] = 'Incorrect current password. Verification failed.';
+            } elseif (password_verify($newPassword, $hash)) {
+                $fieldErrors['password']['new_password'] = 'New password must be different from your current password.';
+            } else {
+                try {
+                    $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+                    $updateStmt = $pdo->prepare("UPDATE users SET password = :pw WHERE id = :uid");
+                    $updateStmt->execute([':pw' => $newHash, ':uid' => $userId]);
+
+                    log_activity($pdo, $userId, 'Change Password', 'Changed account password.');
+                    set_flash_message('success', 'Password updated successfully.');
+                    header("Location: " . BASE_URL . "/profile.php");
+                    exit;
+                } catch (PDOException $e) {
+                    $fieldErrors['password']['_form'] = 'Failed to update password in database.';
+                }
+            }
+        }
+
+        if (!empty($fieldErrors['password'])) {
+            set_flash_message('danger', 'Password could not be updated. Please check the errors below.');
+        }
+    }
+    // 5. Legacy Student Profile Update (preserves PR #12 student profile form)
+    elseif ($actionType === 'update_profile') {
+        $fullName = trim((string) ($_POST['name'] ?? ''));
+        $uploadError = '';
+        if ($fullName === '') {
+            set_flash_message('danger', 'Name cannot be empty.');
+        } else {
+            try {
+                $newFileName = null;
+                if (isset($_FILES['profile_pic']) && $_FILES['profile_pic']['error'] !== UPLOAD_ERR_NO_FILE) {
+                    $newFileName = handle_profile_pic_upload($_FILES['profile_pic'], $uploadError);
+                }
+                if ($uploadError !== '') {
+                    set_flash_message('danger', $uploadError);
+                } else {
+                    $parts = preg_split('/\s+/', $fullName, 2);
+                    $fName = $parts[0] ?? $fullName;
+                    $lName = $parts[1] ?? '';
+                    if ($newFileName) {
+                        $oldStmt = $pdo->prepare("SELECT profile_picture FROM users WHERE id = :uid");
+                        $oldStmt->execute([':uid' => $userId]);
+                        $oldPic = $oldStmt->fetchColumn();
+                        $upd = $pdo->prepare("UPDATE users SET name = :name, first_name = :fn, last_name = :ln, profile_picture = :pic WHERE id = :uid");
+                        $upd->execute([':name' => $fullName, ':fn' => $fName, ':ln' => $lName, ':pic' => $newFileName, ':uid' => $userId]);
+                        if ($oldPic && is_file(__DIR__ . '/uploads/profiles/' . $oldPic)) {
+                            @unlink(__DIR__ . '/uploads/profiles/' . $oldPic);
+                        }
                     } else {
-                        $stmt = $pdo->prepare("UPDATE users SET name = ? WHERE id = ?");
-                        $stmt->execute([$name, $userId]);
+                        $upd = $pdo->prepare("UPDATE users SET name = :name, first_name = :fn, last_name = :ln WHERE id = :uid");
+                        $upd->execute([':name' => $fullName, ':fn' => $fName, ':ln' => $lName, ':uid' => $userId]);
                     }
-                    
-                    $_SESSION['user_name'] = $name; // Update active session name
+                    $_SESSION['user_name'] = $fullName;
                     log_activity($pdo, $userId, 'Update Profile', 'Updated personal profile details.');
                     set_flash_message('success', 'Profile details updated successfully.');
                     header("Location: " . BASE_URL . "/profile.php");
                     exit;
                 }
             } catch (PDOException $e) {
-                $error = "Database error. Failed to save profile details.";
+                set_flash_message('danger', 'Database error. Failed to save profile details.');
             }
         }
-    } 
-    // 2. Handle Password Modification
-    elseif ($actionType === 'change_password') {
-        $currentPassword = $_POST['current_password'] ?? '';
-        $newPassword = $_POST['new_password'] ?? '';
-        $confirmPassword = $_POST['confirm_password'] ?? '';
-        
-        if (empty($currentPassword) || empty($newPassword) || empty($confirmPassword)) {
-            $error = "All password fields are required.";
-        } elseif ($newPassword !== $confirmPassword) {
-            $error = "New passwords do not match.";
-        } elseif (strlen($newPassword) < 6) {
-            $error = "New password must be at least 6 characters long.";
-        } else {
-            // Verify current password first
-            $checkStmt = $pdo->prepare("SELECT password FROM users WHERE id = ?");
-            $checkStmt->execute([$userId]);
-            $hash = $checkStmt->fetchColumn();
-            
-            if ($hash && password_verify($currentPassword, $hash)) {
-                try {
-                    $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
-                    $updateStmt = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
-                    $updateStmt->execute([$newHash, $userId]);
-                    
-                    log_activity($pdo, $userId, 'Change Password', 'Changed account password.');
-                    set_flash_message('success', 'Password updated successfully.');
-                    header("Location: " . BASE_URL . "/profile.php");
-                    exit;
-                } catch (PDOException $e) {
-                    $error = "Failed to update password in database.";
-                }
-            } else {
-                $error = "Incorrect current password. Verification failed.";
-            }
-        }
-    }
-    
-    if (!empty($error)) {
-        set_flash_message('danger', $error);
     }
 }
 
-// Fetch fresh details for profile rendering
-$profileStmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
-$profileStmt->execute([$userId]);
+// Fetch fresh user details
+$profileStmt = $pdo->prepare("SELECT * FROM users WHERE id = :uid");
+$profileStmt->execute([':uid' => $userId]);
 $user = $profileStmt->fetch();
 
-// Fetch this user's history logs
+// Derive first_name and last_name cleanly if not yet stored
+$derivedFirst = trim((string) ($user['first_name'] ?? ''));
+$derivedLast  = trim((string) ($user['last_name'] ?? ''));
+if ($derivedFirst === '' && $derivedLast === '' && !empty($user['name'])) {
+    $nameParts    = preg_split('/\s+/', trim((string) $user['name']), 2);
+    $derivedFirst = $nameParts[0] ?? '';
+    $derivedLast  = $nameParts[1] ?? '';
+}
+
+$displayName = trim($derivedFirst . ' ' . $derivedLast) ?: ($user['name'] ?? 'User');
+
+// Friendly role label
+$roleLabels = [
+    'admin'    => 'Administrator',
+    'lecturer' => 'Lecturer',
+    'student'  => 'Student',
+];
+$roleDisplay = $roleLabels[$user['role'] ?? ''] ?? ucfirst((string) ($user['role'] ?? 'User'));
+
+// Location / Department subtitle for Summary Card
+$locationParts = array_filter([
+    trim((string) ($user['city'] ?? '')),
+    trim((string) ($user['country'] ?? '')),
+]);
+$locationText   = implode(', ', $locationParts);
+$departmentText = trim((string) ($user['department'] ?? ''));
+if ($locationText !== '' && $departmentText !== '') {
+    $summarySubtitle = $locationText . ' · ' . $departmentText;
+} elseif ($locationText !== '') {
+    $summarySubtitle = $locationText;
+} elseif ($departmentText !== '') {
+    $summarySubtitle = $departmentText;
+} else {
+    $summarySubtitle = 'Location not set';
+}
+
+// Format DOB for view display
+$dobRaw       = (string) ($user['date_of_birth'] ?? '');
+$dobFormatted = '';
+if ($dobRaw !== '') {
+    $dobObj = DateTime::createFromFormat('Y-m-d', $dobRaw);
+    if ($dobObj) {
+        $dobFormatted = $dobObj->format('d-m-Y');
+    }
+}
+
+// Prepare form values (prefer submitted values on validation error, else DB values)
+$personalForm = [
+    'first_name'    => $formValues['personal']['first_name']    ?? $derivedFirst,
+    'last_name'     => $formValues['personal']['last_name']     ?? $derivedLast,
+    'email'         => $formValues['personal']['email']         ?? ($user['email'] ?? ''),
+    'phone'         => $formValues['personal']['phone']         ?? ($user['phone'] ?? ''),
+    'date_of_birth' => $formValues['personal']['date_of_birth'] ?? $dobRaw,
+];
+
+$addressForm = [
+    'country'     => $formValues['address']['country']     ?? ($user['country'] ?? ''),
+    'city'        => $formValues['address']['city']        ?? ($user['city'] ?? ''),
+    'postal_code' => $formValues['address']['postal_code'] ?? ($user['postal_code'] ?? ''),
+    'department'  => $formValues['address']['department']  ?? ($user['department'] ?? ''),
+    'bio'         => $formValues['address']['bio']         ?? ($user['bio'] ?? ''),
+];
+
+// Avatar path check
+$hasAvatar = !empty($user['profile_picture']) && is_file(__DIR__ . '/uploads/profiles/' . $user['profile_picture']);
+$avatarUrl = $hasAvatar ? (BASE_URL . '/uploads/profiles/' . $user['profile_picture']) : '';
+$initials  = strtoupper(mb_substr($derivedFirst !== '' ? $derivedFirst : $displayName, 0, 1) . ($derivedLast !== '' ? mb_substr($derivedLast, 0, 1) : ''));
+
+// Fetch recent account activity logs
 $logsStmt = $pdo->prepare("
-    SELECT * FROM activity_logs 
-    WHERE user_id = ? 
-    ORDER BY created_at DESC 
+    SELECT id, action, details, ip_address, created_at
+    FROM activity_logs
+    WHERE user_id = :uid
+    ORDER BY created_at DESC
     LIMIT 10
 ");
-$logsStmt->execute([$userId]);
+$logsStmt->execute([':uid' => $userId]);
 $myLogs = $logsStmt->fetchAll();
 
 // Student-only metadata for the redesigned student profile view
@@ -142,6 +490,14 @@ if ($isStudentProfile) {
     $courseStmt->execute([$userId]);
     $studentCourses = $courseStmt->fetchAll();
 }
+
+// Dashboard back link based on role
+$dashboardPath = match ($user['role'] ?? '') {
+    'admin'    => BASE_URL . '/admin/dashboard.php',
+    'lecturer' => BASE_URL . '/lecturer/dashboard.php',
+    'student'  => BASE_URL . '/student/dashboard.php',
+    default    => BASE_URL . '/index.php',
+};
 
 require_once __DIR__ . '/includes/header.php';
 ?>
@@ -355,115 +711,837 @@ require_once __DIR__ . '/includes/header.php';
         </div>
     </div>
 <?php else: ?>
-<div class="container-fluid px-0">
-    <!-- Breadcrumbs -->
-    <nav aria-label="breadcrumb" class="mb-4">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/index.php" class="text-decoration-none">Dashboard</a></li>
-            <li class="breadcrumb-item active" aria-current="page">Profile Settings</li>
-        </ol>
-    </nav>
+<div class="profile-page" id="profilePage">
 
-    <div class="row g-4">
-        <!-- Left Column: User details, Avatar, Passwords -->
-        <div class="col-12 col-lg-6">
-            <!-- Details Update Card -->
-            <div class="glass-card p-4 mb-4">
-                <h5 class="fw-bold mb-3"><i class="bi bi-person-circle text-primary me-2"></i>Personal Profile</h5>
-                
-                <form action="<?= BASE_URL ?>/profile.php" method="POST" enctype="multipart/form-data" class="mt-4">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="action_type" value="update_profile">
-                    
-                    <div class="text-center mb-4">
-                        <?php if ($user['profile_picture'] && file_exists(__DIR__ . '/uploads/profiles/' . $user['profile_picture'])): ?>
-                            <img src="<?= BASE_URL ?>/uploads/profiles/<?= e($user['profile_picture']) ?>" alt="Avatar" class="profile-avatar-lg mb-3">
+    <!-- Page Heading -->
+    <div class="pf-page-header">
+        <h1 class="pf-page-title">My Profile</h1>
+        <div class="pf-page-meta">
+            <span><i class="bi bi-clock me-1" aria-hidden="true"></i>Member since <?= e(date('M Y', strtotime((string) ($user['created_at'] ?? 'now')))) ?></span>
+        </div>
+    </div>
+
+    <!-- Card 1: Profile Summary Card -->
+    <section class="pf-card pf-summary-card" id="summaryCard" data-search-keywords="profile photo avatar picture name role summary">
+        <form action="<?= e(BASE_URL) ?>/profile.php" method="POST" enctype="multipart/form-data" id="avatarForm">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action_type" value="update_avatar">
+            <input type="file" id="avatarFileInput" name="profile_pic" accept="image/jpeg,image/png,image/gif,image/webp" class="visually-hidden">
+
+            <div class="pf-summary-row">
+                <div class="pf-summary-identity">
+                    <div class="pf-avatar-wrap">
+                        <?php if ($hasAvatar): ?>
+                            <img src="<?= e($avatarUrl) ?>" alt="<?= e($displayName) ?>" class="pf-avatar-img" id="avatarPreviewImg" data-original-src="<?= e($avatarUrl) ?>">
                         <?php else: ?>
-                            <div class="profile-avatar-lg bg-primary text-white d-inline-flex align-items-center justify-content-center mb-3 fw-bold" style="font-size: 3rem;">
-                                <?= strtoupper(substr($user['name'] ?? 'U', 0, 1)) ?>
-                            </div>
+                            <div class="pf-avatar-initials" id="avatarInitialsBox"><?= e($initials) ?></div>
+                            <img src="" alt="<?= e($displayName) ?>" class="pf-avatar-img d-none" id="avatarPreviewImg" data-original-src="">
                         <?php endif; ?>
-                        
-                        <div>
-                            <span class="badge bg-secondary badge-custom text-uppercase mb-2"><?= e($user['role']) ?> Account</span>
-                            <p class="text-muted small">Registered email: <?= e($user['email']) ?></p>
-                        </div>
+
+                        <button type="button" class="pf-avatar-cam-btn" id="avatarTriggerBtn" title="Change profile photo" aria-label="Change profile photo">
+                            <i class="bi bi-camera-fill" aria-hidden="true"></i>
+                        </button>
                     </div>
-                    
-                    <div class="mb-3">
-                        <label for="name" class="form-label small fw-semibold text-secondary">Full Name</label>
-                        <input type="text" class="form-control form-control-custom" id="name" name="name" required value="<?= e($user['name']) ?>">
+
+                    <div class="pf-identity-text">
+                        <h2><?= e($displayName) ?></h2>
+                        <p class="pf-identity-role"><?= e($roleDisplay) ?></p>
+                        <p class="pf-identity-location">
+                            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                            <span><?= e($summarySubtitle) ?></span>
+                        </p>
                     </div>
-                    
-                    <div class="mb-4">
-                        <label for="profile_pic" class="form-label small fw-semibold text-secondary">Upload Profile Photo</label>
-                        <input type="file" class="form-control form-control-custom" id="profile_pic" name="profile_pic" accept="image/*">
-                        <div class="form-text text-muted small" style="font-size: 0.75rem;">Allowed: JPG, PNG, GIF, WEBP. Max size: 2MB.</div>
-                    </div>
-                    
-                    <button type="submit" class="btn btn-primary-custom w-100 py-2"><i class="bi bi-save me-1"></i>Save Changes</button>
-                </form>
+                </div>
+
+                <div>
+                    <button type="button" class="pf-btn-outline" id="changePhotoBtn">
+                        <i class="bi bi-upload" aria-hidden="true"></i>
+                        <span>Change Photo</span>
+                    </button>
+                </div>
             </div>
 
-            <!-- Password Card -->
-            <div class="glass-card p-4">
-                <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock text-primary me-2"></i>Security & Password</h5>
-                
-                <form action="<?= BASE_URL ?>/profile.php" method="POST" class="mt-3">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="action_type" value="change_password">
-                    
-                    <div class="mb-3">
-                        <label for="current_password" class="form-label small fw-semibold text-secondary">Current Password</label>
-                        <input type="password" class="form-control form-control-custom" id="current_password" name="current_password" required placeholder="••••••••">
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="new_password" class="form-label small fw-semibold text-secondary">New Password</label>
-                        <input type="password" class="form-control form-control-custom" id="new_password" name="new_password" required placeholder="Minimum 6 characters">
-                    </div>
-                    
-                    <div class="mb-4">
-                        <label for="confirm_password" class="form-label small fw-semibold text-secondary">Confirm New Password</label>
-                        <input type="password" class="form-control form-control-custom" id="confirm_password" name="confirm_password" required placeholder="••••••••">
-                    </div>
-                    
-                    <button type="submit" class="btn btn-outline-danger rounded-3 w-100 py-2"><i class="bi bi-key-fill me-1"></i>Update Password</button>
-                </form>
+            <!-- Inline Avatar Preview & Save Bar -->
+            <div class="pf-avatar-upload-bar" id="avatarUploadBar">
+                <div class="pf-avatar-file-meta">
+                    <i class="bi bi-image" aria-hidden="true"></i>
+                    <span id="avatarFileLabel">No file selected</span>
+                    <span class="pf-field-hint">(JPG, PNG, GIF, WEBP · Max 2MB)</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="pf-btn-outline" id="avatarCancelBtn">Cancel</button>
+                    <button type="submit" class="pf-btn-forest" id="avatarSaveBtn">
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                        <span>Save Photo</span>
+                    </button>
+                </div>
             </div>
+
+            <?php if (!empty($fieldErrors['avatar']['profile_pic'])): ?>
+                <div class="pf-field-error mt-2">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    <span><?= e($fieldErrors['avatar']['profile_pic']) ?></span>
+                </div>
+            <?php endif; ?>
+            <div class="pf-field-error mt-2 d-none" id="avatarClientError"></div>
+        </form>
+    </section>
+
+    <!-- Card 2: Personal Information -->
+    <section class="pf-card <?= $activeEditSection === 'personal' ? 'is-editing' : '' ?>" id="personalInfoCard" data-search-keywords="personal information first name last name email phone date of birth role">
+        <div class="pf-card-header">
+            <h2 class="pf-card-title">Personal Information</h2>
+            <button type="button" class="pf-btn-orange" id="editPersonalBtn" aria-expanded="<?= $activeEditSection === 'personal' ? 'true' : 'false' ?>" aria-controls="personalEditForm">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                <span><?= $activeEditSection === 'personal' ? 'Editing' : 'Edit' ?></span>
+            </button>
         </div>
 
-        <!-- Right Column: User Activity Audit Trails -->
-        <div class="col-12 col-lg-6">
-            <div class="glass-card p-4 h-100">
-                <h5 class="fw-bold mb-3"><i class="bi bi-journal-text text-primary me-2"></i>My Session History</h5>
-                <p class="text-secondary small mb-4">Review recent logins and updates executed on your account details.</p>
-                
-                <div class="list-group list-group-flush" style="font-size: 0.85rem;">
-                    <?php if (count($myLogs) > 0): ?>
-                        <?php foreach ($myLogs as $log): ?>
-                            <div class="list-group-item px-0 py-3 border-0 border-bottom d-flex justify-content-between align-items-center">
-                                <div>
-                                    <span class="fw-semibold text-dark d-block"><?= e($log['action']) ?></span>
-                                    <small class="text-secondary"><?= e($log['details']) ?></small>
-                                </div>
-                                <div class="text-end">
-                                    <span class="text-muted small d-block"><?= date('M d, Y', strtotime($log['created_at'])) ?></span>
-                                    <span class="text-muted font-monospace" style="font-size: 0.7rem;"><?= e($log['ip_address']) ?></span>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    <?php else: ?>
-                        <div class="text-center py-5 text-muted">
-                            <i class="bi bi-clock-history fs-3 mb-2 d-block"></i>
-                            No activity logged yet.
-                        </div>
-                    <?php endif; ?>
+        <!-- View Mode -->
+        <div class="pf-view-panel" id="personalViewPanel">
+            <div class="pf-info-grid">
+                <div class="pf-info-item">
+                    <span class="pf-info-label">First Name</span>
+                    <span class="pf-info-value <?= $derivedFirst === '' ? 'is-empty' : '' ?>">
+                        <?= $derivedFirst !== '' ? e($derivedFirst) : 'Not set' ?>
+                    </span>
+                </div>
+                <div class="pf-info-item">
+                    <span class="pf-info-label">Last Name</span>
+                    <span class="pf-info-value <?= $derivedLast === '' ? 'is-empty' : '' ?>">
+                        <?= $derivedLast !== '' ? e($derivedLast) : 'Not set' ?>
+                    </span>
+                </div>
+                <div class="pf-info-item">
+                    <span class="pf-info-label">Date of Birth</span>
+                    <span class="pf-info-value <?= $dobFormatted === '' ? 'is-empty' : '' ?>">
+                        <?= $dobFormatted !== '' ? e($dobFormatted) : 'Not set' ?>
+                    </span>
+                </div>
+                <div class="pf-info-item">
+                    <span class="pf-info-label">Email Address</span>
+                    <span class="pf-info-value"><?= e($user['email'] ?? '') ?></span>
+                </div>
+                <div class="pf-info-item">
+                    <span class="pf-info-label">Phone Number</span>
+                    <span class="pf-info-value <?= empty($user['phone']) ? 'is-empty' : '' ?>">
+                        <?= !empty($user['phone']) ? e($user['phone']) : 'Not set' ?>
+                    </span>
+                </div>
+                <div class="pf-info-item">
+                    <span class="pf-info-label">User Role</span>
+                    <span class="pf-info-value"><?= e($roleDisplay) ?></span>
                 </div>
             </div>
         </div>
+
+        <!-- Edit Mode -->
+        <form action="<?= e(BASE_URL) ?>/profile.php" method="POST" class="pf-edit-form" id="personalEditForm" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="action_type" value="update_personal_info">
+
+            <?php if (!empty($fieldErrors['personal']['_form'])): ?>
+                <div class="pf-inline-alert" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                    <span><?= e($fieldErrors['personal']['_form']) ?></span>
+                </div>
+            <?php endif; ?>
+
+            <div class="pf-form-grid">
+                <div class="pf-form-group">
+                    <label for="first_name" class="pf-form-label">First Name <span class="pf-req">*</span></label>
+                    <input type="text"
+                           id="first_name"
+                           name="first_name"
+                           maxlength="60"
+                           required
+                           class="pf-input <?= !empty($fieldErrors['personal']['first_name']) ? 'is-invalid' : '' ?>"
+                           value="<?= e($personalForm['first_name']) ?>"
+                           placeholder="e.g. System">
+                    <?php if (!empty($fieldErrors['personal']['first_name'])): ?>
+                        <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['personal']['first_name']) ?></span></div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pf-form-group">
+                    <label for="last_name" class="pf-form-label">Last Name <span class="pf-req">*</span></label>
+                    <input type="text"
+                           id="last_name"
+                           name="last_name"
+                           maxlength="60"
+                           required
+                           class="pf-input <?= !empty($fieldErrors['personal']['last_name']) ? 'is-invalid' : '' ?>"
+                           value="<?= e($personalForm['last_name']) ?>"
+                           placeholder="e.g. Administrator">
+                    <?php if (!empty($fieldErrors['personal']['last_name'])): ?>
+                        <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['personal']['last_name']) ?></span></div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pf-form-group">
+                    <label for="date_of_birth" class="pf-form-label">Date of Birth</label>
+                    <input type="date"
+                           id="date_of_birth"
+                           name="date_of_birth"
+                           max="<?= e(date('Y-m-d')) ?>"
+                           min="1900-01-01"
+                           class="pf-input <?= !empty($fieldErrors['personal']['date_of_birth']) ? 'is-invalid' : '' ?>"
+                           value="<?= e($personalForm['date_of_birth']) ?>">
+                    <?php if (!empty($fieldErrors['personal']['date_of_birth'])): ?>
+                        <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['personal']['date_of_birth']) ?></span></div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pf-form-group">
+                    <label for="email" class="pf-form-label">Email Address <span class="pf-req">*</span></label>
+                    <input type="email"
+                           id="email"
+                           name="email"
+                           maxlength="150"
+                           required
+                           class="pf-input <?= !empty($fieldErrors['personal']['email']) ? 'is-invalid' : '' ?>"
+                           value="<?= e($personalForm['email']) ?>"
+                           placeholder="admin@university.edu">
+                    <?php if (!empty($fieldErrors['personal']['email'])): ?>
+                        <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['personal']['email']) ?></span></div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pf-form-group">
+                    <label for="phone" class="pf-form-label">Phone Number</label>
+                    <input type="tel"
+                           id="phone"
+                           name="phone"
+                           maxlength="30"
+                           class="pf-input <?= !empty($fieldErrors['personal']['phone']) ? 'is-invalid' : '' ?>"
+                           value="<?= e($personalForm['phone']) ?>"
+                           placeholder="+1 (555) 234-5678">
+                    <?php if (!empty($fieldErrors['personal']['phone'])): ?>
+                        <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['personal']['phone']) ?></span></div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pf-form-group">
+                    <label for="role_readonly" class="pf-form-label">User Role</label>
+                    <input type="text"
+                           id="role_readonly"
+                           class="pf-input"
+                           value="<?= e($roleDisplay) ?>"
+                           readonly
+                           tabindex="-1">
+                    <span class="pf-field-hint">Role is managed by system policy.</span>
+                </div>
+            </div>
+
+            <div class="pf-form-actions">
+                <button type="button" class="pf-btn-outline" id="cancelPersonalBtn">Cancel</button>
+                <button type="submit" class="pf-btn-orange">
+                    <i class="bi bi-check2" aria-hidden="true"></i>
+                    <span>Save Changes</span>
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Card 3: Address & Department -->
+    <section class="pf-card <?= $activeEditSection === 'address' ? 'is-editing' : '' ?>" id="addressCard" data-search-keywords="address country city postal code department bio organization">
+        <div class="pf-card-header">
+            <h2 class="pf-card-title">Address &amp; Department</h2>
+            <button type="button" class="pf-btn-outline" id="editAddressBtn" aria-expanded="<?= $activeEditSection === 'address' ? 'true' : 'false' ?>" aria-controls="addressEditForm">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                <span><?= $activeEditSection === 'address' ? 'Editing' : 'Edit' ?></span>
+            </button>
+        </div>
+
+        <!-- View Mode -->
+        <div class="pf-view-panel" id="addressViewPanel">
+            <div class="pf-info-grid">
+                <div class="pf-info-item">
+                    <span class="pf-info-label">Country</span>
+                    <span class="pf-info-value <?= empty($user['country']) ? 'is-empty' : '' ?>">
+                        <?= !empty($user['country']) ? e($user['country']) : 'Not set' ?>
+                    </span>
+                </div>
+                <div class="pf-info-item">
+                    <span class="pf-info-label">City</span>
+                    <span class="pf-info-value <?= empty($user['city']) ? 'is-empty' : '' ?>">
+                        <?= !empty($user['city']) ? e($user['city']) : 'Not set' ?>
+                    </span>
+                </div>
+                <div class="pf-info-item">
+                    <span class="pf-info-label">Postal Code</span>
+                    <span class="pf-info-value <?= empty($user['postal_code']) ? 'is-empty' : '' ?>">
+                        <?= !empty($user['postal_code']) ? e($user['postal_code']) : 'Not set' ?>
+                    </span>
+                </div>
+                <div class="pf-info-item">
+                    <span class="pf-info-label">Department</span>
+                    <span class="pf-info-value <?= empty($user['department']) ? 'is-empty' : '' ?>">
+                        <?= !empty($user['department']) ? e($user['department']) : 'Not set' ?>
+                    </span>
+                </div>
+                <div class="pf-info-item pf-span-2">
+                    <span class="pf-info-label">Bio</span>
+                    <span class="pf-info-value <?= empty($user['bio']) ? 'is-empty' : '' ?>">
+                        <?= !empty($user['bio']) ? nl2br(e($user['bio'])) : 'No bio added yet.' ?>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Edit Mode -->
+        <form action="<?= e(BASE_URL) ?>/profile.php" method="POST" class="pf-edit-form" id="addressEditForm" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="action_type" value="update_address">
+
+            <?php if (!empty($fieldErrors['address']['_form'])): ?>
+                <div class="pf-inline-alert" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                    <span><?= e($fieldErrors['address']['_form']) ?></span>
+                </div>
+            <?php endif; ?>
+
+            <div class="pf-form-grid">
+                <div class="pf-form-group">
+                    <label for="country" class="pf-form-label">Country</label>
+                    <input type="text"
+                           id="country"
+                           name="country"
+                           maxlength="100"
+                           class="pf-input <?= !empty($fieldErrors['address']['country']) ? 'is-invalid' : '' ?>"
+                           value="<?= e($addressForm['country']) ?>"
+                           placeholder="e.g. United Kingdom">
+                    <?php if (!empty($fieldErrors['address']['country'])): ?>
+                        <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['address']['country']) ?></span></div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pf-form-group">
+                    <label for="city" class="pf-form-label">City</label>
+                    <input type="text"
+                           id="city"
+                           name="city"
+                           maxlength="100"
+                           class="pf-input <?= !empty($fieldErrors['address']['city']) ? 'is-invalid' : '' ?>"
+                           value="<?= e($addressForm['city']) ?>"
+                           placeholder="e.g. Leeds">
+                    <?php if (!empty($fieldErrors['address']['city'])): ?>
+                        <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['address']['city']) ?></span></div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pf-form-group">
+                    <label for="postal_code" class="pf-form-label">Postal Code</label>
+                    <input type="text"
+                           id="postal_code"
+                           name="postal_code"
+                           maxlength="30"
+                           class="pf-input <?= !empty($fieldErrors['address']['postal_code']) ? 'is-invalid' : '' ?>"
+                           value="<?= e($addressForm['postal_code']) ?>"
+                           placeholder="e.g. LS1 4AP">
+                    <?php if (!empty($fieldErrors['address']['postal_code'])): ?>
+                        <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['address']['postal_code']) ?></span></div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pf-form-group">
+                    <label for="department" class="pf-form-label">Department</label>
+                    <input type="text"
+                           id="department"
+                           name="department"
+                           maxlength="120"
+                           class="pf-input <?= !empty($fieldErrors['address']['department']) ? 'is-invalid' : '' ?>"
+                           value="<?= e($addressForm['department']) ?>"
+                           placeholder="e.g. Academic Systems & IT">
+                    <?php if (!empty($fieldErrors['address']['department'])): ?>
+                        <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['address']['department']) ?></span></div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pf-form-group pf-span-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label for="bio" class="pf-form-label mb-0">Bio</label>
+                        <span class="pf-field-hint" id="bioCharCount"><?= mb_strlen($addressForm['bio']) ?> / 500</span>
+                    </div>
+                    <textarea id="bio"
+                              name="bio"
+                              maxlength="500"
+                              class="pf-textarea <?= !empty($fieldErrors['address']['bio']) ? 'is-invalid' : '' ?>"
+                              placeholder="Short summary of your role or responsibilities..."><?= e($addressForm['bio']) ?></textarea>
+                    <?php if (!empty($fieldErrors['address']['bio'])): ?>
+                        <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['address']['bio']) ?></span></div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="pf-form-actions">
+                <button type="button" class="pf-btn-outline" id="cancelAddressBtn">Cancel</button>
+                <button type="submit" class="pf-btn-forest">
+                    <i class="bi bi-check2" aria-hidden="true"></i>
+                    <span>Save Changes</span>
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Card 4 Row: Security & Password + Recent Account Activity -->
+    <div class="pf-bottom-grid">
+        <!-- Left Card: Security & Password -->
+        <section class="pf-card" id="securityCard" data-search-keywords="security password change credentials authentication">
+            <div class="pf-card-header">
+                <h2 class="pf-card-title">
+                    <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                    <span>Security &amp; Password</span>
+                </h2>
+            </div>
+
+            <form action="<?= e(BASE_URL) ?>/profile.php" method="POST" id="passwordForm" novalidate>
+                <?= csrf_field() ?>
+                <input type="hidden" name="action_type" value="change_password">
+
+                <?php if (!empty($fieldErrors['password']['_form'])): ?>
+                    <div class="pf-inline-alert" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                        <span><?= e($fieldErrors['password']['_form']) ?></span>
+                    </div>
+                <?php endif; ?>
+
+                <div class="d-flex flex-column gap-3">
+                    <div class="pf-form-group">
+                        <label for="current_password" class="pf-form-label">Current Password <span class="pf-req">*</span></label>
+                        <div class="pf-password-wrap">
+                            <input type="password"
+                                   id="current_password"
+                                   name="current_password"
+                                   required
+                                   autocomplete="current-password"
+                                   class="pf-input <?= !empty($fieldErrors['password']['current_password']) ? 'is-invalid' : '' ?>"
+                                   placeholder="Enter your current password">
+                            <button type="button" class="pf-pw-toggle" data-target="current_password" aria-label="Toggle current password visibility">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <?php if (!empty($fieldErrors['password']['current_password'])): ?>
+                            <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['password']['current_password']) ?></span></div>
+                        <?php endif; ?>
+                    </div>
+
+                    <div class="pf-form-group">
+                        <label for="new_password" class="pf-form-label">New Password <span class="pf-req">*</span></label>
+                        <div class="pf-password-wrap">
+                            <input type="password"
+                                   id="new_password"
+                                   name="new_password"
+                                   required
+                                   minlength="8"
+                                   autocomplete="new-password"
+                                   class="pf-input <?= !empty($fieldErrors['password']['new_password']) ? 'is-invalid' : '' ?>"
+                                   placeholder="Minimum 8 characters">
+                            <button type="button" class="pf-pw-toggle" data-target="new_password" aria-label="Toggle new password visibility">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div class="pf-pw-strength" aria-live="polite">
+                            <div class="pf-pw-bar-track">
+                                <div class="pf-pw-bar-fill" id="pwStrengthBar"></div>
+                            </div>
+                            <span class="pf-pw-strength-label" id="pwStrengthLabel">Use at least 8 characters with letters, numbers, or symbols.</span>
+                        </div>
+                        <?php if (!empty($fieldErrors['password']['new_password'])): ?>
+                            <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['password']['new_password']) ?></span></div>
+                        <?php endif; ?>
+                    </div>
+
+                    <div class="pf-form-group">
+                        <label for="confirm_password" class="pf-form-label">Confirm New Password <span class="pf-req">*</span></label>
+                        <div class="pf-password-wrap">
+                            <input type="password"
+                                   id="confirm_password"
+                                   name="confirm_password"
+                                   required
+                                   minlength="8"
+                                   autocomplete="new-password"
+                                   class="pf-input <?= !empty($fieldErrors['password']['confirm_password']) ? 'is-invalid' : '' ?>"
+                                   placeholder="Re-enter your new password">
+                            <button type="button" class="pf-pw-toggle" data-target="confirm_password" aria-label="Toggle confirm password visibility">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <?php if (!empty($fieldErrors['password']['confirm_password'])): ?>
+                            <div class="pf-field-error"><i class="bi bi-exclamation-circle"></i><span><?= e($fieldErrors['password']['confirm_password']) ?></span></div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <div class="pf-form-actions">
+                    <button type="submit" class="pf-btn-forest w-100">
+                        <i class="bi bi-key-fill" aria-hidden="true"></i>
+                        <span>Update Password</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Right Card: Recent Account Activity -->
+        <section class="pf-card" id="activityCard" data-search-keywords="recent account activity logs audit history login ip">
+            <div class="pf-card-header">
+                <h2 class="pf-card-title">
+                    <i class="bi bi-clock-history" aria-hidden="true"></i>
+                    <span>Recent Account Activity</span>
+                </h2>
+                <span class="pf-activity-count"><?= count($myLogs) ?> recent</span>
+            </div>
+
+            <div class="pf-activity-list" id="activityList">
+                <?php if (count($myLogs) > 0): ?>
+                    <?php foreach ($myLogs as $log): ?>
+                        <div class="pf-activity-item" data-activity-text="<?= e(strtolower(($log['action'] ?? '') . ' ' . ($log['details'] ?? '') . ' ' . ($log['ip_address'] ?? ''))) ?>">
+                            <div class="pf-activity-main">
+                                <span class="pf-activity-dot" aria-hidden="true"></span>
+                                <div>
+                                    <div class="pf-activity-action"><?= e($log['action']) ?></div>
+                                    <div class="pf-activity-details"><?= e($log['details']) ?></div>
+                                </div>
+                            </div>
+                            <div class="pf-activity-meta">
+                                <span class="pf-activity-time"><?= e(date('M d, Y · H:i', strtotime((string) $log['created_at']))) ?></span>
+                                <span class="pf-activity-ip"><?= e($log['ip_address']) ?></span>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <div class="pf-empty-state">
+                        <i class="bi bi-journal-check" aria-hidden="true"></i>
+                        <p class="mb-0">No account activity recorded yet.</p>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </section>
     </div>
+
 </div>
 <?php endif; ?>
+
+<script>
+(function () {
+    'use strict';
+
+    // 1. Toggle inline edit sections (Personal Info & Address)
+    function bindSectionToggle(cardId, editBtnId, cancelBtnId, focusInputId) {
+        var card = document.getElementById(cardId);
+        var editBtn = document.getElementById(editBtnId);
+        var cancelBtn = document.getElementById(cancelBtnId);
+        if (!card || !editBtn || !cancelBtn) return;
+
+        var setEditing = function (editing) {
+            card.classList.toggle('is-editing', editing);
+            editBtn.setAttribute('aria-expanded', editing ? 'true' : 'false');
+            var labelSpan = editBtn.querySelector('span');
+            if (labelSpan) {
+                labelSpan.textContent = editing ? 'Editing' : 'Edit';
+            }
+            if (editing && focusInputId) {
+                var el = document.getElementById(focusInputId);
+                if (el) el.focus();
+            }
+        };
+
+        editBtn.addEventListener('click', function () {
+            setEditing(!card.classList.contains('is-editing'));
+        });
+
+        cancelBtn.addEventListener('click', function () {
+            setEditing(false);
+        });
+    }
+
+    bindSectionToggle('personalInfoCard', 'editPersonalBtn', 'cancelPersonalBtn', 'first_name');
+    bindSectionToggle('addressCard', 'editAddressBtn', 'cancelAddressBtn', 'country');
+
+    // 2. Avatar Picker & Instant Preview
+    var avatarInput = document.getElementById('avatarFileInput');
+    var avatarTrigger = document.getElementById('avatarTriggerBtn');
+    var changePhotoBtn = document.getElementById('changePhotoBtn');
+    var avatarUploadBar = document.getElementById('avatarUploadBar');
+    var avatarFileLabel = document.getElementById('avatarFileLabel');
+    var avatarCancelBtn = document.getElementById('avatarCancelBtn');
+    var avatarPreviewImg = document.getElementById('avatarPreviewImg');
+    var avatarInitialsBox = document.getElementById('avatarInitialsBox');
+    var avatarClientError = document.getElementById('avatarClientError');
+
+    var allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    var maxAvatarBytes = 2 * 1024 * 1024;
+
+    function openAvatarPicker() {
+        if (avatarInput) avatarInput.click();
+    }
+
+    if (avatarTrigger) avatarTrigger.addEventListener('click', openAvatarPicker);
+    if (changePhotoBtn) changePhotoBtn.addEventListener('click', openAvatarPicker);
+
+    function resetAvatarPreview() {
+        if (avatarInput) avatarInput.value = '';
+        if (avatarUploadBar) avatarUploadBar.classList.remove('is-visible');
+        if (avatarClientError) {
+            avatarClientError.textContent = '';
+            avatarClientError.classList.add('d-none');
+        }
+        if (avatarPreviewImg) {
+            var origSrc = avatarPreviewImg.getAttribute('data-original-src') || '';
+            if (origSrc) {
+                avatarPreviewImg.src = origSrc;
+                avatarPreviewImg.classList.remove('d-none');
+                if (avatarInitialsBox) avatarInitialsBox.classList.add('d-none');
+            } else {
+                avatarPreviewImg.src = '';
+                avatarPreviewImg.classList.add('d-none');
+                if (avatarInitialsBox) avatarInitialsBox.classList.remove('d-none');
+            }
+        }
+    }
+
+    if (avatarCancelBtn) {
+        avatarCancelBtn.addEventListener('click', resetAvatarPreview);
+    }
+
+    if (avatarInput) {
+        avatarInput.addEventListener('change', function () {
+            var file = avatarInput.files && avatarInput.files[0];
+            if (!file) {
+                resetAvatarPreview();
+                return;
+            }
+
+            if (allowedTypes.indexOf(file.type) === -1) {
+                resetAvatarPreview();
+                if (avatarClientError) {
+                    avatarClientError.innerHTML = '<i class="bi bi-exclamation-circle"></i><span>Invalid format. Please choose a JPG, PNG, GIF, or WEBP image.</span>';
+                    avatarClientError.classList.remove('d-none');
+                }
+                return;
+            }
+
+            if (file.size > maxAvatarBytes) {
+                resetAvatarPreview();
+                if (avatarClientError) {
+                    avatarClientError.innerHTML = '<i class="bi bi-exclamation-circle"></i><span>Image exceeds the 2MB size limit.</span>';
+                    avatarClientError.classList.remove('d-none');
+                }
+                return;
+            }
+
+            if (avatarClientError) {
+                avatarClientError.textContent = '';
+                avatarClientError.classList.add('d-none');
+            }
+
+            var reader = new FileReader();
+            reader.onload = function (ev) {
+                if (avatarPreviewImg) {
+                    avatarPreviewImg.src = ev.target.result;
+                    avatarPreviewImg.classList.remove('d-none');
+                }
+                if (avatarInitialsBox) {
+                    avatarInitialsBox.classList.add('d-none');
+                }
+                if (avatarFileLabel) {
+                    var kb = Math.max(1, Math.round(file.size / 1024));
+                    avatarFileLabel.textContent = file.name + ' (' + kb + ' KB)';
+                }
+                if (avatarUploadBar) {
+                    avatarUploadBar.classList.add('is-visible');
+                }
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    // 3. Password visibility toggles
+    document.querySelectorAll('.pf-pw-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var targetId = btn.getAttribute('data-target');
+            var input = document.getElementById(targetId);
+            if (!input) return;
+            var isPassword = input.type === 'password';
+            input.type = isPassword ? 'text' : 'password';
+            var icon = btn.querySelector('i');
+            if (icon) {
+                icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
+            }
+        });
+    });
+
+    // 4. Live Password Strength Meter
+    var newPwInput = document.getElementById('new_password');
+    var pwBar = document.getElementById('pwStrengthBar');
+    var pwLabel = document.getElementById('pwStrengthLabel');
+
+    if (newPwInput && pwBar && pwLabel) {
+        newPwInput.addEventListener('input', function () {
+            var val = newPwInput.value;
+            if (!val) {
+                pwBar.style.width = '0%';
+                pwLabel.textContent = 'Use at least 8 characters with letters, numbers, or symbols.';
+                return;
+            }
+            var score = 0;
+            if (val.length >= 8) score++;
+            if (val.length >= 12) score++;
+            if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score++;
+            if (/\d/.test(val)) score++;
+            if (/[^A-Za-z0-9]/.test(val)) score++;
+
+            var levels = [
+                { pct: '20%', color: '#dc2626', text: 'Weak — add more characters' },
+                { pct: '40%', color: '#ea580c', text: 'Fair — mix letters, numbers, and symbols' },
+                { pct: '65%', color: '#d97706', text: 'Good — strong enough for everyday use' },
+                { pct: '85%', color: '#059669', text: 'Strong password' },
+                { pct: '100%', color: '#134e3a', text: 'Very strong password' }
+            ];
+            var idx = Math.min(Math.max(score - 1, 0), levels.length - 1);
+            pwBar.style.width = levels[idx].pct;
+            pwBar.style.backgroundColor = levels[idx].color;
+            pwLabel.textContent = levels[idx].text;
+        });
+    }
+
+    // 5. Bio live character counter
+    var bioInput = document.getElementById('bio');
+    var bioCounter = document.getElementById('bioCharCount');
+    if (bioInput && bioCounter) {
+        bioInput.addEventListener('input', function () {
+            bioCounter.textContent = bioInput.value.length + ' / 500';
+        });
+    }
+
+    // 6. Client-side validation helpers
+    function setFieldError(input, message) {
+        if (!input) return;
+        var group = input.closest('.pf-form-group');
+        if (!group) return;
+        var existing = group.querySelector('.pf-field-error.pf-client-err');
+        if (message) {
+            input.classList.add('is-invalid');
+            if (!existing) {
+                existing = document.createElement('div');
+                existing.className = 'pf-field-error pf-client-err';
+                group.appendChild(existing);
+            }
+            existing.innerHTML = '<i class="bi bi-exclamation-circle"></i><span></span>';
+            existing.querySelector('span').textContent = message;
+        } else {
+            input.classList.remove('is-invalid');
+            if (existing) existing.remove();
+        }
+    }
+
+    var personalForm = document.getElementById('personalEditForm');
+    if (personalForm) {
+        personalForm.addEventListener('submit', function (e) {
+            var valid = true;
+            var fn = document.getElementById('first_name');
+            var ln = document.getElementById('last_name');
+            var em = document.getElementById('email');
+            var ph = document.getElementById('phone');
+            var dob = document.getElementById('date_of_birth');
+
+            setFieldError(fn, '');
+            setFieldError(ln, '');
+            setFieldError(em, '');
+            setFieldError(ph, '');
+            setFieldError(dob, '');
+
+            if (!fn.value.trim()) {
+                setFieldError(fn, 'First name is required.');
+                valid = false;
+            }
+            if (!ln.value.trim()) {
+                setFieldError(ln, 'Last name is required.');
+                valid = false;
+            }
+            var emailVal = em.value.trim();
+            if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+                setFieldError(em, 'Please enter a valid email address.');
+                valid = false;
+            }
+            var phoneVal = ph.value.trim();
+            if (phoneVal) {
+                var digits = phoneVal.replace(/\D/g, '');
+                if (!/^\+?[\d\s().-]{7,25}$/.test(phoneVal) || digits.length < 7 || digits.length > 15) {
+                    setFieldError(ph, 'Enter a valid phone number (7–15 digits).');
+                    valid = false;
+                }
+            }
+            var dobVal = dob.value.trim();
+            if (dobVal) {
+                var todayStr = new Date().toISOString().slice(0, 10);
+                if (dobVal > todayStr) {
+                    setFieldError(dob, 'Date of birth cannot be in the future.');
+                    valid = false;
+                }
+            }
+
+            if (!valid) e.preventDefault();
+        });
+    }
+
+    var passwordForm = document.getElementById('passwordForm');
+    if (passwordForm) {
+        passwordForm.addEventListener('submit', function (e) {
+            var valid = true;
+            var cur = document.getElementById('current_password');
+            var nw  = document.getElementById('new_password');
+            var cf  = document.getElementById('confirm_password');
+
+            setFieldError(cur, '');
+            setFieldError(nw, '');
+            setFieldError(cf, '');
+
+            if (!cur.value) {
+                setFieldError(cur, 'Current password is required.');
+                valid = false;
+            }
+            if (!nw.value || nw.value.length < 8) {
+                setFieldError(nw, 'New password must be at least 8 characters long.');
+                valid = false;
+            }
+            if (cf.value !== nw.value) {
+                setFieldError(cf, 'New passwords do not match.');
+                valid = false;
+            }
+            if (!valid) e.preventDefault();
+        });
+    }
+
+    // 7. Topbar quick-jump & activity filter
+    var quickSearch = document.getElementById('pfQuickSearch') || document.getElementById('global-search-input');
+    if (quickSearch) {
+        var sections = Array.from(document.querySelectorAll('.pf-card[data-search-keywords]'));
+        var activityItems = Array.from(document.querySelectorAll('.pf-activity-item'));
+
+        quickSearch.addEventListener('input', function () {
+            var q = quickSearch.value.trim().toLowerCase();
+            sections.forEach(function (sec) {
+                var kw = (sec.getAttribute('data-search-keywords') || '').toLowerCase();
+                sec.classList.toggle('pf-card-highlight', q.length > 1 && kw.indexOf(q) !== -1);
+            });
+            activityItems.forEach(function (item) {
+                var txt = item.getAttribute('data-activity-text') || '';
+                item.style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
+            });
+        });
+
+        quickSearch.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                var matched = document.querySelector('.pf-card.pf-card-highlight');
+                if (matched) {
+                    matched.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+        });
+    }
+})();
+</script>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

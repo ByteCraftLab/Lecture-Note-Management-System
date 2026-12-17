@@ -28,8 +28,9 @@ if (isset($_SESSION['user_id'])) {
 }
 
 $pageTitle = isset($pageTitle) ? $pageTitle : "EduNotes Portal";
-// Use BASE_URL which correctly handles project subdirectory (e.g. /lecture_notes_portal)
 $basePath = BASE_URL;
+$topSearchAction = (($_SESSION['user_role'] ?? '') === 'student') ? ($basePath . '/student/notes.php') : '';
+$topSearchPlaceholder = (($_SESSION['user_role'] ?? '') === 'student') ? 'Search notes, courses...' : 'Search...';
 ?>
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -50,12 +51,16 @@ $basePath = BASE_URL;
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <!-- Custom Styles -->
     <link rel="stylesheet" href="<?= $basePath ?>/assets/css/style.css">
+    <?php if (!empty($extraCss) && is_array($extraCss)): ?>
+        <?php foreach ($extraCss as $cssFile): ?>
+            <link rel="stylesheet" href="<?= $basePath ?>/<?= e(ltrim($cssFile, '/')) ?>">
+        <?php endforeach; ?>
+    <?php endif; ?>
 
-    <!-- Apply saved theme immediately to prevent flash -->
+    <!-- Default to light theme matching the clean Account Settings design -->
     <script>
         (function() {
-            var t = localStorage.getItem('edu-theme') ||
-                    (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            var t = localStorage.getItem('edu-theme') || 'light';
             document.documentElement.setAttribute('data-theme', t);
         })();
     </script>
@@ -63,51 +68,59 @@ $basePath = BASE_URL;
 <body>
     <div class="app-wrapper">
         <?php if (isset($_SESSION['user_id'])): ?>
-            <!-- Sidebar Navigation -->
+            <!-- Floating White Sidebar Navigation -->
             <?php include __DIR__ . '/sidebar.php'; ?>
 
             <div class="main-content">
-                <!-- Top Navbar -->
+                <!-- Top Bar -->
                 <header class="top-navbar">
-                    <div class="container-fluid d-flex justify-content-between align-items-center px-0">
-                        <!-- Mobile hamburger -->
-                        <button class="btn btn-sm d-lg-none" id="sidebar-toggle" style="color: var(--text-secondary); border: 1px solid var(--border-color);" aria-label="Toggle Sidebar">
-                            <i class="bi bi-list fs-5"></i>
-                        </button>
+                    <div class="top-navbar-inner">
+                        <div class="top-navbar-left">
+                            <!-- Mobile hamburger -->
+                            <button class="top-icon-btn d-lg-none" id="sidebar-toggle" aria-label="Toggle Sidebar">
+                                <i class="bi bi-list fs-5"></i>
+                            </button>
 
-                        <!-- Workspace label (desktop) -->
-                        <div class="workspace-label d-none d-lg-flex">
-                            <i class="bi bi-shield-check text-primary"></i>
-                            <span class="text-capitalize"><?= e($_SESSION['user_role']) ?> Workspace</span>
+                            <!-- Pill Search Input -->
+                            <?php if ($topSearchAction !== ''): ?>
+                                <form action="<?= e($topSearchAction) ?>" method="GET" class="top-search-wrap">
+                                    <input type="search" name="search" id="global-search-input" class="top-search-input"
+                                           placeholder="<?= e($topSearchPlaceholder) ?>"
+                                           value="<?= e($_GET['search'] ?? '') ?>" autocomplete="off">
+                                    <button type="submit" class="top-search-btn" aria-label="Search">
+                                        <i class="bi bi-search"></i>
+                                    </button>
+                                </form>
+                            <?php else: ?>
+                                <div class="top-search-wrap">
+                                    <input type="search" id="global-search-input" class="top-search-input"
+                                           placeholder="<?= e($topSearchPlaceholder) ?>" autocomplete="off">
+                                    <span class="top-search-btn" aria-hidden="true">
+                                        <i class="bi bi-search"></i>
+                                    </span>
+                                </div>
+                            <?php endif; ?>
+
+                            <!-- Date Display -->
+                            <div class="top-date-label d-none d-md-block">
+                                <?= e(date('l, j F')) ?>
+                            </div>
                         </div>
 
-                        <div class="d-flex align-items-center gap-3">
-                            <!-- Dark mode toggle -->
-                            <div class="theme-switch-wrapper">
-                                <label class="theme-switch" for="theme-toggle" aria-label="Toggle Dark Mode">
-                                    <input type="checkbox" id="theme-toggle">
-                                    <span class="slider"></span>
-                                </label>
-                                <i class="bi bi-moon-stars-fill" style="font-size: 0.85rem; color: var(--text-muted);"></i>
-                            </div>
+                        <div class="top-navbar-right">
+                            <!-- Hidden checkbox kept for main.js compatibility + visual button -->
+                            <input type="checkbox" id="theme-toggle" class="visually-hidden" aria-label="Toggle Dark Mode">
+                            <button type="button" class="top-icon-btn" id="theme-toggle-btn" title="Toggle Light / Dark Theme" aria-label="Toggle Light or Dark Theme">
+                                <i class="bi bi-moon-stars" id="theme-toggle-icon"></i>
+                            </button>
 
-                            <!-- Profile Dropdown -->
+                            <!-- Quick Account / Notifications Dropdown -->
                             <div class="dropdown">
-                                <a href="#" class="d-flex align-items-center gap-2 text-decoration-none dropdown-toggle"
-                                   id="profileDropdown" data-bs-toggle="dropdown" aria-expanded="false"
-                                   style="color: var(--text-primary);">
-                                    <?php if ($loggedInUser && $loggedInUser['profile_picture'] && file_exists(__DIR__ . '/../uploads/profiles/' . $loggedInUser['profile_picture'])): ?>
-                                        <img src="<?= $basePath ?>/uploads/profiles/<?= e($loggedInUser['profile_picture']) ?>"
-                                             alt="Profile Photo" class="profile-avatar">
-                                    <?php else: ?>
-                                        <div class="avatar-initials">
-                                            <?= strtoupper(substr($loggedInUser['name'] ?? 'U', 0, 1)) ?>
-                                        </div>
-                                    <?php endif; ?>
-                                    <span class="d-none d-md-inline fw-semibold" style="font-size: 0.875rem;">
-                                        <?= e($loggedInUser['name'] ?? 'User') ?>
-                                    </span>
-                                </a>
+                                <button type="button" class="top-icon-btn position-relative" id="profileDropdown"
+                                        data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account Menu">
+                                    <i class="bi bi-bell"></i>
+                                    <span class="top-icon-dot" aria-hidden="true"></span>
+                                </button>
                                 <ul class="dropdown-menu dropdown-menu-end mt-2" aria-labelledby="profileDropdown">
                                     <li class="px-3 py-2 border-bottom mb-1" style="border-color: var(--border-color) !important;">
                                         <p class="mb-0 fw-semibold" style="font-size: 0.875rem;"><?= e($loggedInUser['name'] ?? '') ?></p>
@@ -116,6 +129,11 @@ $basePath = BASE_URL;
                                     <li>
                                         <a class="dropdown-item" href="<?= $basePath ?>/profile.php">
                                             <i class="bi bi-person-circle"></i> My Profile
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item" href="<?= $basePath ?>/profile.php#securityCard">
+                                            <i class="bi bi-shield-lock"></i> Change Password
                                         </a>
                                     </li>
                                     <li><hr class="dropdown-divider"></li>

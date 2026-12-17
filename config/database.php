@@ -1,12 +1,14 @@
 <?php
-// C:\Users\LENOVO\.gemini\antigravity-ide\scratch\lecture_notes_portal\config\database.php
+// config/database.php
 
 if (session_status() === PHP_SESSION_NONE) {
-    // Start session with secure options
+    // Start session with hardened cookie & strict mode options
     ini_set('session.cookie_httponly', 1);
     ini_set('session.cookie_samesite', 'Strict');
-    // If running over HTTPS, enable this:
-    if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') {
+    ini_set('session.use_only_cookies', 1);
+    ini_set('session.use_strict_mode', 1);
+    // If running over HTTPS, enable secure cookie flag
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
         ini_set('session.cookie_secure', 1);
     }
     session_start();
@@ -77,6 +79,25 @@ try {
             $pdo->exec($sql);
         }
     }
+
+    // Idempotent schema migration: ensure extended profile columns exist on `users`
+    $existingUserColumns = $pdo->query("SHOW COLUMNS FROM `users`")->fetchAll(PDO::FETCH_COLUMN);
+    $profileColumns = [
+        'first_name'    => 'VARCHAR(60) NULL',
+        'last_name'     => 'VARCHAR(60) NULL',
+        'phone'         => 'VARCHAR(30) NULL',
+        'date_of_birth' => 'DATE NULL',
+        'department'    => 'VARCHAR(120) NULL',
+        'country'       => 'VARCHAR(100) NULL',
+        'city'          => 'VARCHAR(100) NULL',
+        'postal_code'   => 'VARCHAR(30) NULL',
+        'bio'           => 'TEXT NULL',
+    ];
+    foreach ($profileColumns as $colName => $colDefinition) {
+        if (!in_array($colName, $existingUserColumns, true)) {
+            $pdo->exec("ALTER TABLE `users` ADD COLUMN `{$colName}` {$colDefinition}");
+        }
+    }
     
     // Auto-seed admin user if not exists
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE role = 'admin'");
@@ -110,5 +131,7 @@ try {
     }
     
 } catch (PDOException $e) {
-    die("Database Setup / Connection Failure: " . $e->getMessage());
+    error_log("EduNotes Database Connection Failure: " . $e->getMessage());
+    http_response_code(503);
+    die("Service temporarily unavailable. Please try again later.");
 }
