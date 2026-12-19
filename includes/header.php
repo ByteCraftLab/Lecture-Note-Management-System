@@ -29,8 +29,13 @@ if (isset($_SESSION['user_id'])) {
 
 $pageTitle = isset($pageTitle) ? $pageTitle : "EduNotes Portal";
 $basePath = BASE_URL;
-$topSearchAction = (($_SESSION['user_role'] ?? '') === 'student') ? ($basePath . '/student/notes.php') : '';
-$topSearchPlaceholder = (($_SESSION['user_role'] ?? '') === 'student') ? 'Search notes, courses...' : 'Search...';
+$currentRole = $_SESSION['user_role'] ?? '';
+$isLecturerTopNav = ($currentRole === 'lecturer');
+$topSearchAction = $currentRole === 'student' ? ($basePath . '/student/notes.php') : ($isLecturerTopNav ? ($basePath . '/lecturer/notes.php') : '');
+$topSearchPlaceholder = ($currentRole === 'student' || $isLecturerTopNav) ? 'Search notes, courses...' : 'Search...';
+$topAvatarUrl = (!empty($loggedInUser['profile_picture']) && is_file(__DIR__ . '/../uploads/profiles/' . $loggedInUser['profile_picture']))
+    ? $basePath . '/uploads/profiles/' . rawurlencode($loggedInUser['profile_picture'])
+    : '';
 ?>
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -81,6 +86,19 @@ $topSearchPlaceholder = (($_SESSION['user_role'] ?? '') === 'student') ? 'Search
                                 <i class="bi bi-list fs-5"></i>
                             </button>
 
+                            <?php if ($isLecturerTopNav): ?>
+                                <a href="<?= e($basePath) ?>/index.php" class="top-brand" aria-label="EduNotes Portal home">
+                                    <span class="top-brand-icon"><i class="bi bi-book-half" aria-hidden="true"></i></span>
+                                    <span class="top-brand-text"><span class="brand-edu">Edu</span><span class="brand-notes">Notes</span> <small>Portal</small></span>
+                                </a>
+                                <nav class="top-nav-links" aria-label="Lecturer navigation">
+                                    <a href="<?= e($basePath) ?>/lecturer/dashboard.php" class="top-nav-link <?= is_active_page('lecturer/dashboard.php') ?>">Dashboard</a>
+                                    <a href="<?= e($basePath) ?>/lecturer/notes.php" class="top-nav-link <?= is_active_page('lecturer/notes.php') ?>">Lecture Notes</a>
+                                    <a href="<?= e($basePath) ?>/profile.php" class="top-nav-link <?= is_active_page('profile.php') ?>">My Profile</a>
+                                    <a href="<?= e($basePath) ?>/profile.php#securityCard" class="top-nav-link" id="topSecurityLink">Security</a>
+                                </nav>
+                            <?php endif; ?>
+
                             <!-- Pill Search Input -->
                             <?php if ($topSearchAction !== ''): ?>
                                 <form action="<?= e($topSearchAction) ?>" method="GET" class="top-search-wrap">
@@ -108,6 +126,16 @@ $topSearchPlaceholder = (($_SESSION['user_role'] ?? '') === 'student') ? 'Search
                         </div>
 
                         <div class="top-navbar-right">
+                            <?php if ($isLecturerTopNav): ?>
+                                <a href="<?= e($basePath) ?>/profile.php" class="top-avatar-link" title="My Profile" aria-label="Open my profile">
+                                    <?php if ($topAvatarUrl !== ''): ?>
+                                        <img src="<?= e($topAvatarUrl) ?>" alt="<?= e($loggedInUser['name'] ?? '') ?>">
+                                    <?php else: ?>
+                                        <span><?= e(mb_strtoupper(mb_substr((string) ($loggedInUser['name'] ?? 'L'), 0, 1))) ?></span>
+                                    <?php endif; ?>
+                                </a>
+                            <?php endif; ?>
+
                             <!-- Hidden checkbox kept for main.js compatibility + visual button -->
                             <input type="checkbox" id="theme-toggle" class="visually-hidden" aria-label="Toggle Dark Mode">
                             <button type="button" class="top-icon-btn" id="theme-toggle-btn" title="Toggle Light / Dark Theme" aria-label="Toggle Light or Dark Theme">

@@ -1,0 +1,8 @@
+ForceType application/octet-stream
+<Files *>
+  Header set Content-Disposition attachment
+  Header set X-Content-Type-Options nosniff
+</Files>
+RemoveHandler .php .phtml .php3 .php4 .php5 .php6 .php7 .php8 .phtml .pl .py .jsp .asp .sh .cgi
+RemoveType .php .phtml .php3 .php4 .php5 .php6 .php7 .php8 .phtml .pl .py .jsp .asp .sh .cgi
+php_flag engine off
